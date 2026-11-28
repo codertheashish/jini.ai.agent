@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import PasswordInput from '@/components/PasswordInput';
+import DevicesPanel from '@/components/DevicesPanel';
 const LIMIT = 3.5 * 1024 * 1024;
 // Laptop-size screenshots (up to 2560 px wide) keep full detail; bigger files are re-encoded before upload.
 async function shrink(file) {
@@ -37,7 +38,8 @@ export default function Admin() {
     <button className="btn p" disabled={busy}>Sign in</button><p role="alert" className="err">{msg}</p></form>);
   return (<div style={wrap}><h1>Admin</h1><button className="btn" onClick={logout}>Sign out</button>
     <p role="status" className={msg.startsWith('Uploaded') || msg.startsWith('Saved') || msg === 'Deleted.' || msg.startsWith('Tutorial') ? 'ok' : 'err'}>{msg}</p>
-    <h2>Upload screenshot</h2>
+    <DevicesPanel />
+    <h2 style={{ marginTop: 40 }}>Upload screenshot</h2>
     <form onSubmit={upload} className="card"><label>Title<input name="title" maxLength={80} required /></label><label>Description<textarea name="description" maxLength={300} rows={2} /></label>
       <label>Category<select name="category">{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
       <label>Image (PNG, JPG or WebP; large screenshots are optimised automatically)<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required /></label>

@@ -17,10 +17,10 @@ export const metadata = {
 };
 export const viewport = { themeColor: '#08060b' };
 const COLS = [
-  ['Product', [['/', 'Home'], ['/#features', 'Features'], ['/#experience', 'Experience'], ['/how-it-works', 'How it works']]],
+  ['Product', [['/', 'Home'], ['/#features', 'Features'], ['/#experience', 'Experience'], ['/what-is-jini#how', 'How it works'], ['/plans', 'Plans']]],
   ['Resources', [['/getting-started', 'Getting started'], ['/gemini-api-key', 'Gemini API key'], ['/tutorials', 'Tutorials'], ['/faq', 'FAQ']]],
-  ['Legal', [['/privacy', 'Privacy and security']]],
-  ['Company', [['/about', 'About Jini'], ['/contact', 'Contact']]],
+  ['Legal', [['/terms', 'Terms and Conditions'], ['/privacy', 'Privacy Policy'], ['/refund-policy', 'Refund and Cancellation'], ['/pricing-policy', 'Subscription and Pricing']]],
+  ['Company', [['/about', 'About Jini'], ['/contact', 'Contact Us'], ['/business-details', 'Business and support details']]],
 ];
 export default function Root({ children }) {
   const dl = site.downloads || {};

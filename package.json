@@ -1,1 +1,20 @@
-{"name":"jini-ai-website","version":"1.0.0","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start","hash":"node scripts/hash-password.js"},"dependencies":{"next":"^15.1.6","react":"^19.0.0","react-dom":"^19.0.0"}}
+{
+  "name": "jini-ai-website",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "hash": "node scripts/hash-password.js",
+    "mock:redis": "node scripts/mock-redis.js",
+    "test:trial": "node scripts/test-trial.js",
+    "desktop:sim": "node scripts/simulate-desktop.js",
+    "trial:shift": "node scripts/shift-trial.js"
+  },
+  "dependencies": {
+    "next": "^15.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

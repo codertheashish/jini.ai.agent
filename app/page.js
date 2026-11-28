@@ -5,6 +5,7 @@ import { Icon, FEATURE_ICONS } from '@/components/Icons';
 import { DownloadButtons } from '@/components/Downloads';
 import { FEATURES } from '@/lib/content';
 import site from '@/content/site.json';
+const RULES = [['7 days free', 'Your trial starts when you first activate Jini on your computer.'], ['One computer per account', 'An account can be active on one computer at a time.'], ['One trial per computer', 'A new account or a reinstall does not start another trial.'], ['Then subscribe', 'When the 7 days end, Jini pauses until you subscribe.']];
 const STEPS = [['Listens', 'Say the wake word or hold push-to-talk.'], ['Thinks', 'Your request goes to Gemini with your own API key, plus tools like web search when needed.'], ['Speaks', 'Jini answers out loud. Your chat history stays on your computer.']];
 export default function Home() {
   const dl = site.downloads || {};
@@ -12,11 +13,12 @@ export default function Home() {
   return (<>
     <section className="hero"><div className="wrap">
       <div>
-        <span className="badge">Desktop AI agent · Installers coming soon</span>
+        <span className="badge">Desktop AI agent · 7-day free trial</span>
         <h1>Your AI. Your Voice. Your Digital Companion.</h1>
         <p>Meet Jini — an intelligent desktop AI agent designed to understand, communicate, and help you interact with your digital world.</p>
         <DownloadButtons dl={dl} />
-        <p className="hint">Move your mouse — Jini follows you. <Link href="#features" style={{ color: 'var(--cyan)' }}>Explore features</Link></p>
+        <div className="cta" style={{ marginTop: 18 }}><Link className="btn" href="/what-is-jini#how">How Jini Works</Link><Link className="btn" href="/what-is-jini#can-do">What Can Jini Do?</Link></div>
+        <p className="hint">Move your mouse — Jini follows you.</p>
       </div>
       <HeroAvatar />
     </div></section>
@@ -34,6 +36,11 @@ export default function Home() {
     <section className="section"><div className="wrap">
       <h2 className="t">How it works</h2><p className="lead">From your voice to a spoken answer in three steps.</p>
       <div className="steps">{STEPS.map(([t, d], i) => <div className="card" key={t}><span className="n">{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
+    </div></section>
+    <section className="section alt" id="trial"><div className="wrap">
+      <h2 className="t">Free for 7 days. Then subscribe.</h2><p className="lead">Simple rules, so everyone gets a fair trial.</p>
+      <div className="rules">{RULES.map(([t, d], i) => <div className="card" key={t}><span className="n">{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
+      <div className="cta" style={{ marginTop: 32 }}><Link className="btn p" href="/plans">See subscription plans</Link><Link className="btn" href="/what-is-jini">How Jini works</Link></div>
     </div></section>
   </>);
 }

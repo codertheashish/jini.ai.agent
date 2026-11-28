@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { sameOrigin } from '@/lib/auth';
+import { readUserToken, UCOOKIE } from '@/lib/session';
+import { cmd, dbReady } from '@/lib/redis';
+import { activate, stateOf, hit } from '@/lib/trial';
+const err = (m, s) => NextResponse.json({ error: m }, { status: s });
+const MSG = { ACCOUNT_ON_OTHER_DEVICE: 'This account is already activated on another device. Ask the admin to transfer it.', DEVICE_BELONGS_TO_OTHER: 'This device is registered to another account. Ask the admin for help.' };
+// Signed-in website user links a pairing code (from the desktop app) to their account. The backend decides trial eligibility.
+export async function POST(req) {
+  if (!sameOrigin(req)) return err('Bad origin', 403);
+  const u = readUserToken((await cookies()).get(UCOOKIE)?.value); if (!u) return err('Please sign in first.', 401);
+  if (!dbReady()) return err('Trial service is not configured.', 503);
+  const b = await req.json().catch(() => ({})), code = String(b.code || '').toUpperCase().replace(/[\s-]/g, '');
+  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(code)) return err('Enter the 8-character code shown in Jini Desktop.', 400);
+  try {
+    if (await hit('rl:approve:' + u.email, 10, 3600)) return err('Too many attempts. Try again later.', 429);
+    const id = await cmd(['GETDEL', 'pair:' + code]); if (!id) return err('That code is invalid or has expired. Start again from Jini Desktop.', 404);
+    const r = await activate(u.email, id);
+    if (r.busy) return err('Another activation is in progress. Try again in a moment.', 429);
+    if (r.error) return err(MSG[r.error], 409);
+    const trial = stateOf(r.acct);
+    const message = r.denied ? 'This device has already used its free trial, so no new trial was started.' : r.restored ? 'Welcome back. Your existing status was restored.' : 'Activated. Your 7-day free trial has started.';
+    return NextResponse.json({ ok: true, message, trial });
+  } catch { return err('Service unavailable.', 502); }
+}

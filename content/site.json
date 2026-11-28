@@ -1,1 +1,32 @@
-{"screenshots":[],"tutorials":[],"downloads":{"windows":"","macos":""}}
+{
+  "screenshots": [],
+  "tutorials": [],
+  "downloads": {
+    "windows": "https://github.com/codertheashish/jini.ai.agent/releases/latest/download/JINI-Windows.zip",
+    "macos": ""
+  },
+  "plans": {
+    "monthly": {
+      "status": "coming_soon",
+      "price": "",
+      "payUrl": ""
+    },
+    "yearly": {
+      "status": "coming_soon",
+      "price": "",
+      "payUrl": ""
+    },
+    "lifetime": {
+      "status": "coming_soon",
+      "price": "",
+      "payUrl": ""
+    }
+  },
+  "business": {
+    "legalName": "",
+    "address": "",
+    "phone": "",
+    "gstin": "",
+    "supportHours": ""
+  }
+}
