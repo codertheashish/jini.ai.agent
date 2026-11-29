@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import PasswordInput from '@/components/PasswordInput';
 import DevicesPanel from '@/components/DevicesPanel';
+import { AdminNav, Dashboard, Users, Logins, Sections, ActivityLog, Integrations, SheetLinks } from '@/components/admin/AdminKit';
 const LIMIT = 3.5 * 1024 * 1024;
 // Laptop-size screenshots (up to 2560 px wide) keep full detail; bigger files are re-encoded before upload.
 async function shrink(file) {
@@ -18,7 +19,7 @@ async function shrink(file) {
 }
 const CATS = ['Listening', 'Thinking', 'Speaking', 'Gallery'];
 export default function Admin() {
-  const [data, setData] = useState(null); const [msg, setMsg] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false);
+  const [data, setData] = useState(null); const [msg, setMsg] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [tab, setTab] = useState('dashboard'); const [hist, setHist] = useState('');
   async function load() { const r = await fetch('/api/admin'); if (r.ok) setData(await r.json()); else setData(false); }
   useEffect(() => { load(); }, []);
   async function call(url, opts, ok) {
@@ -36,9 +37,16 @@ export default function Admin() {
   if (data === false) return (<form className="card" style={{ ...wrap, maxWidth: 420, margin: '64px auto' }} onSubmit={login}><h1>Admin login</h1>
     <label htmlFor="pw">Password</label><PasswordInput id="pw" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
     <button className="btn p" disabled={busy}>Sign in</button><p role="alert" className="err">{msg}</p></form>);
-  return (<div style={wrap}><h1>Admin</h1><button className="btn" onClick={logout}>Sign out</button>
+  return (<div style={{ ...wrap, maxWidth: 1120 }}><AdminNav tab={tab} setTab={setTab} onLogout={logout} /><SheetLinks />
     <p role="status" className={msg.startsWith('Uploaded') || msg.startsWith('Saved') || msg === 'Deleted.' || msg.startsWith('Tutorial') ? 'ok' : 'err'}>{msg}</p>
-    <DevicesPanel />
+    {tab === 'dashboard' && <Dashboard setTab={setTab} />}
+    {tab === 'users' && <Users onHistory={(e) => { setHist(e); setTab('logins'); }} />}
+    {tab === 'logins' && <Logins email={hist} clear={() => setHist('')} />}
+    {tab === 'sections' && <Sections />}
+    {tab === 'devices' && <DevicesPanel />}
+    {tab === 'activity' && <ActivityLog />}
+    {tab === 'integrations' && <Integrations />}
+    {tab === 'content' && (<>
     <h2 style={{ marginTop: 40 }}>Upload screenshot</h2>
     <form onSubmit={upload} className="card"><label>Title<input name="title" maxLength={80} required /></label><label>Description<textarea name="description" maxLength={300} rows={2} /></label>
       <label>Category<select name="category">{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -52,7 +60,7 @@ export default function Admin() {
     <form onSubmit={addTut} className="card"><label>Title<input name="title" maxLength={100} required /></label><label>YouTube link<input name="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required /></label>
       <label><input type="checkbox" name="pub" style={{ width: 'auto' }} /> Publish</label><br /><button className="btn p" disabled={busy}>Save tutorial</button></form>
     {data.tutorials.map((t) => <div className="card" key={t.id} style={{ marginTop: 12 }}>{t.title} ({t.published ? 'published' : 'draft'}) <button className="btn" onClick={() => edit('tutorials', { ...t, url: `https://youtu.be/${t.videoId}`, published: !t.published })}>{t.published ? 'Unpublish' : 'Publish'}</button> <button className="btn" onClick={() => remove('tutorials', t.id)}>Delete</button></div>)}
-    <p className="cap">Preview: drafts are visible only here. Published items appear on the public site after redeploy.</p></div>);
+    <p className="cap">Preview: drafts are visible only here. Published items appear on the public site after redeploy.</p></>)}</div>);
 }
 function ShotEdit({ s, onSave, onDelete }) {
   const [v, setV] = useState(s);

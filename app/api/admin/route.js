@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { isAdmin, sameOrigin } from '@/lib/auth';
 import { readSite, saveSite, put, del } from '@/lib/github';
+import { adminLog } from '@/lib/audit';
 const CATS = ['Listening', 'Thinking', 'Speaking', 'Gallery'];
 const MAX = 4 * 1024 * 1024; // Vercel request limit is ~4.5MB
 const err = (m, s = 400) => NextResponse.json({ error: m }, { status: s });
@@ -36,7 +37,7 @@ export async function POST(req) { // upload screenshot
     await put(path, buf.toString('base64'), `Add screenshot ${id}`);
     const { data, sha } = await readSite();
     data.screenshots.push({ id, title, description, category, file: `/uploads/${id}.${t[1]}`, published: false });
-    await saveSite(data, sha); return NextResponse.json(data);
+    await saveSite(data, sha); await adminLog(req, 'content.upload_screenshot', title); return NextResponse.json(data);
   } catch (e) { return err(e.message, 502); }
 }
 export async function PUT(req) { // edit screenshot / add or edit tutorial
@@ -54,7 +55,7 @@ export async function PUT(req) { // edit screenshot / add or edit tutorial
       if (!t.title) return err('Title is required.');
       const i = data.tutorials.findIndex((x) => x.id === t.id); i >= 0 ? (data.tutorials[i] = t) : data.tutorials.push(t);
     } else return err('Invalid kind.');
-    await saveSite(data, sha); return NextResponse.json(data);
+    await saveSite(data, sha); await adminLog(req, 'content.update_' + kind, String(item?.title || item?.id || '')); return NextResponse.json(data);
   } catch (e) { return err(e.message, 502); }
 }
 export async function DELETE(req) {
@@ -68,6 +69,7 @@ export async function DELETE(req) {
       await saveSite(data, sha); await del('public' + s.file, `Delete screenshot ${id}`).catch(() => {});
     } else if (kind === 'tutorials') { data.tutorials = data.tutorials.filter((x) => x.id !== id); await saveSite(data, sha); }
     else return err('Invalid kind.');
+    await adminLog(req, 'content.delete_' + kind, id);
     return NextResponse.json(data);
   } catch (e) { return err(e.message, 502); }
 }

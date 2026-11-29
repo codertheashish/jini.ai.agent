@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cmd, dbReady } from '@/lib/redis';
 import { readDeviceToken, getJ, stateOf, isAllowed, hit } from '@/lib/trial';
+import { isDisabled } from '@/lib/audit';
 const err = (m, s) => NextResponse.json({ error: m }, { status: s });
 // Desktop polls this with its signed device token. Expiry is computed here with the server clock.
 export async function GET(req) {
@@ -9,6 +10,7 @@ export async function GET(req) {
   try {
     if (await hit('rl:status:' + id, 600, 3600)) return err('Too many requests.', 429);
     const email = await cmd(['GET', 'devacct:' + id]), a = email ? await getJ('acct:' + email) : null;
+    if (email && (await isDisabled(email))) return NextResponse.json({ state: 'disabled', allowed: false, message: 'This account has been deactivated.' });
     const st = stateOf(a && a.deviceId === id ? a : null);
     return NextResponse.json({ ...st, allowed: isAllowed(st) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch { return err('Service unavailable.', 502); }

@@ -10,7 +10,8 @@
     "mock:redis": "node scripts/mock-redis.js",
     "test:trial": "node scripts/test-trial.js",
     "desktop:sim": "node scripts/simulate-desktop.js",
-    "trial:shift": "node scripts/shift-trial.js"
+    "trial:shift": "node scripts/shift-trial.js",
+    "test:admin": "node scripts/test-admin.js"
   },
   "dependencies": {
     "next": "^15.1.6",

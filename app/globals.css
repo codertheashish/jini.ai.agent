@@ -173,3 +173,12 @@ h2.t{font-size:clamp(2.1rem,4.4vw,3.3rem)}.lead{font-size:1.15rem;max-width:680p
 .plans3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.plan .soon{display:inline-block;border:1px solid #6a2a55;border-radius:99px;padding:3px 14px;font-size:.85rem;color:#ff9bd0;margin:4px 0 14px}.plan .note{font-size:.88rem;color:var(--mute);margin:0}
 .brow{display:grid;grid-template-columns:200px 1fr;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}.brow:last-child{border:0}.brow small{color:var(--mute);font-size:.9rem}.brow span{overflow-wrap:anywhere}
 @media(max-width:860px){.plans3{grid-template-columns:1fr}.brow{grid-template-columns:1fr;gap:2px}}
+/* admin panel */
+.anav h1{margin-bottom:14px}.anav .tabs{margin-bottom:28px}
+.astats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:28px}.stat{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--panel)}.stat small{display:block;color:var(--mute);font-size:.82rem}.stat b{font:700 1.8rem var(--font-head)}
+.atable{overflow-x:auto;border:1px solid var(--line);border-radius:14px}.atable table{width:100%;border-collapse:collapse;font-size:.92rem}.atable th,.atable td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}.atable th{color:var(--mute);font-weight:600;font-size:.8rem;background:#0c0a12;white-space:nowrap}.atable tr:last-child td{border:0}
+.pill{display:inline-block;font-size:.78rem;border-radius:99px;padding:2px 12px;border:1px solid #1f6b4f;color:#6ff0b6;background:rgba(31,107,79,.15)}.pill.off{border-color:#6a2a55;color:#ff9bd0;background:rgba(255,63,164,.1)}
+.afilters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.afilters input,.afilters select{width:auto;margin:0;min-width:190px}.acts{display:flex;gap:6px;flex-wrap:wrap}.pager{display:flex;gap:14px;align-items:center;justify-content:center;margin:16px 0;color:var(--mute)}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px;padding:16px 20px}
+.modal{background:var(--panel);color:var(--text);border:1px solid #6a2a55;border-radius:16px;padding:26px;max-width:460px;width:calc(100% - 32px)}.modal::backdrop{background:rgba(0,0,0,.65)}.modal h3{margin:0 0 8px}.modal p{color:var(--mute)}
+.slinks{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-8px 0 24px;color:var(--mute);font-size:.9rem}
