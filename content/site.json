@@ -1,14 +1,5 @@
 {
-  "screenshots": [
-    {
-      "id": "0f5b66c81a62",
-      "title": "Listening",
-      "description": "Jini hears your wake word or push-to-talk and starts capturing your voice",
-      "category": "Listening",
-      "file": "/uploads/0f5b66c81a62.jpg",
-      "published": true
-    }
-  ],
+  "screenshots": [],
   "tutorials": [],
   "downloads": {
     "windows": "",
