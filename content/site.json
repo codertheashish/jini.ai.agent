@@ -7,6 +7,14 @@
       "category": "Listening",
       "file": "/uploads/3c11b3c34acf.jpg",
       "published": true
+    },
+    {
+      "id": "8ff395675ca5",
+      "title": "Thinking",
+      "description": "Your request is processed with Gemini and any tools Jini needs.",
+      "category": "Thinking",
+      "file": "/uploads/8ff395675ca5.jpg",
+      "published": false
     }
   ],
   "tutorials": [],
