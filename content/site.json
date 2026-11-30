@@ -35,7 +35,7 @@
     {
       "id": "049910a1106e",
       "title": "System Status",
-      "description": "Displays Jini's current system health, including microphone, speaker, AI connection, and service availability.",
+      "description": "Displays real-time CPU, RAM, Disk, Network, GPU usage, and system temperature.",
       "category": "Gallery",
       "file": "/uploads/049910a1106e.jpg",
       "published": true
