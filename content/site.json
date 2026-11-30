@@ -15,6 +15,14 @@
       "category": "Thinking",
       "file": "/uploads/8ff395675ca5.jpg",
       "published": true
+    },
+    {
+      "id": "bc3b18d30b88",
+      "title": "Speaking",
+      "description": "Jini answers out loud while the interface shows the reply.",
+      "category": "Speaking",
+      "file": "/uploads/bc3b18d30b88.jpg",
+      "published": false
     }
   ],
   "tutorials": [],
