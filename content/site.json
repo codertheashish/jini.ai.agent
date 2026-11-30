@@ -23,6 +23,14 @@
       "category": "Speaking",
       "file": "/uploads/bc3b18d30b88.jpg",
       "published": true
+    },
+    {
+      "id": "8dfca4bfd42f",
+      "title": "Muted",
+      "description": "Jini's microphone is muted, so it doesn't capture or process your voice until you unmute it.",
+      "category": "Gallery",
+      "file": "/uploads/8dfca4bfd42f.jpg",
+      "published": false
     }
   ],
   "tutorials": [],
