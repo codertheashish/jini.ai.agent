@@ -6,6 +6,7 @@ import { loadUsers, scanUsers, mget } from '@/lib/adminusers';
 import { hashPw } from '@/lib/users';
 import { stateOf } from '@/lib/trial';
 import { adminLog } from '@/lib/audit';
+import { revokeAllSessions } from '@/lib/session';
 export async function GET(req) {
   const g = await guard(req); if (g) return g;
   try {
@@ -22,16 +23,17 @@ export async function POST(req) {
   const b = await req.json().catch(() => ({})), email = String(b.email || '').toLowerCase(), act = b.action;
   try {
     if (act === 'rescan') { const n = await scanUsers(); await adminLog(req, 'users.rescan', '', n + ' accounts found'); return NextResponse.json({ ok: true, found: n }); }
-    if (!['activate', 'deactivate', 'reset_password'].includes(act)) return bad('Unknown action.');
+    if (!['activate', 'deactivate', 'reset_password', 'revoke_sessions'].includes(act)) return bad('Unknown action.');
     if (b.confirm !== true) return bad('Confirmation required.');
     const raw = await cmd(['GET', 'user:' + email]); if (!raw) return bad('User not found.', 404);
     if (act === 'activate') { await cmd(['SREM', 'idx:disabled', email]); await adminLog(req, 'user.activate', email); }
-    else if (act === 'deactivate') { await cmd(['SADD', 'idx:disabled', email]); await adminLog(req, 'user.deactivate', email); }
+    else if (act === 'deactivate') { await cmd(['SADD', 'idx:disabled', email]); await revokeAllSessions(email); await adminLog(req, 'user.deactivate', email); }
+    else if (act === 'revoke_sessions') { const n = await revokeAllSessions(email); await adminLog(req, 'user.revoke_sessions', email, n + ' sessions ended'); return NextResponse.json({ ok: true, revoked: n }); }
     else {
       const u = JSON.parse(raw); if (!u.hash) return bad('This account signs in with Google, so it has no password to reset.');
       if (b.confirmEmail !== email) return bad('Type the user email to confirm.');
       const temp = crypto.randomBytes(9).toString('base64url'); u.hash = hashPw(temp); u.pwReset = Date.now();
-      await cmd(['SET', 'user:' + email, JSON.stringify(u)]); await adminLog(req, 'user.reset_password', email, 'temporary password issued');
+      await cmd(['SET', 'user:' + email, JSON.stringify(u)]); await revokeAllSessions(email); await adminLog(req, 'user.reset_password', email, 'temporary password issued');
       return NextResponse.json({ ok: true, tempPassword: temp });
     }
     return NextResponse.json({ ok: true });

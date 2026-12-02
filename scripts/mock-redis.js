@@ -9,6 +9,7 @@ function run(a) {
     case 'DEL': { let n = 0; for (const x of a.slice(1)) { if (kv.delete(x)) n++; if (sets.delete(x)) n++; if (lists.delete(x)) n++; } return n; }
     case 'GETDEL': { const v = kv.has(k) ? kv.get(k) : null; kv.delete(k); return v; }
     case 'INCR': { const v = Number(kv.get(k) || 0) + 1; kv.set(k, String(v)); return v; }
+    case 'TTL': { if (!kv.has(k)) return -2; return exp.has(k) ? Math.max(0, Math.ceil((exp.get(k) - Date.now()) / 1000)) : -1; }
     case 'EXPIRE': exp.set(k, Date.now() + a[2] * 1000); return 1;
     case 'SADD': { const s = sets.get(k) || new Set(); let n = 0; for (const m of a.slice(2)) if (!s.has(m)) { s.add(m); n++; } sets.set(k, s); return n; }
     case 'SCARD': return (sets.get(k) || new Set()).size;

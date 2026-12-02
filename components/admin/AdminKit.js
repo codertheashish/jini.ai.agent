@@ -25,7 +25,7 @@ function Confirm({ c, onClose }) {
     {c.typed && <label>Type <b>{c.typed}</b> to confirm<input value={t} onChange={(e) => setT(e.target.value)} autoFocus autoComplete="off" /></label>}
     <div className="cta" style={{ marginTop: 16 }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn p" disabled={busy || (c.typed && t.trim().toLowerCase() !== c.typed.toLowerCase())} onClick={async () => { setBusy(true); await c.run(t.trim().toLowerCase()); setBusy(false); onClose(); }}>{c.label || 'Confirm'}</button></div></>}</dialog>);
 }
-const TABS = [['dashboard', 'Dashboard'], ['users', 'Users'], ['logins', 'Login monitor'], ['sections', 'Sections'], ['devices', 'Devices and trials'], ['content', 'Content'], ['activity', 'Activity log'], ['integrations', 'Google Sheets']];
+const TABS = [['dashboard', 'Dashboard'], ['users', 'Users'], ['logins', 'Login monitor'], ['website', 'Website'], ['plans', 'Plans and pricing'], ['payments', 'Payments'], ['activations', 'Activations'], ['tutorials', 'Tutorials'], ['sections', 'Sections'], ['devices', 'Devices and trials'], ['content', 'Content'], ['activity', 'Activity log'], ['integrations', 'Google Sheets']];
 export const AdminNav = ({ tab, setTab, onLogout }) => (<div className="anav"><h1>Admin</h1><div className="tabs" role="tablist" aria-label="Admin sections">
   {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className="tab" onClick={() => setTab(k)}>{l}</button>)}<button className="tab" onClick={onLogout}>Sign out</button></div></div>);
 function LoginTable({ rows }) {
@@ -73,9 +73,10 @@ export function Logins({ email, clear }) {
     {e && <p className="err">{e}</p>}{!d ? <p>Loading…</p> : <><p className="cap">{d.okCount} successful and {d.failCount} failed in this view.</p><LoginTable rows={d.rows} /><Pager d={d} set={(p) => set('page', p)} /></>}</>);
 }
 function SectionForm({ init, onSave, onCancel }) {
-  const [v, setV] = useState({ title: '', body: '', buttonText: '', buttonUrl: '', ...init }), k = (n) => (e) => setV({ ...v, [n]: e.target.value });
+  const [v, setV] = useState({ title: '', body: '', buttonText: '', buttonUrl: '', image: '', imageAlt: '', video: '', ...init }), k = (n) => (e) => setV({ ...v, [n]: e.target.value });
   return (<form className="card" onSubmit={(e) => { e.preventDefault(); onSave(v); }}><label>Title<input value={v.title} onChange={k('title')} maxLength={120} required /></label>
     <label>Text (leave a blank line between paragraphs)<textarea value={v.body} onChange={k('body')} rows={5} maxLength={4000} /></label>
+    <label>Image link (optional: https://… or an uploaded /uploads/… path)<input value={v.image} onChange={k('image')} maxLength={300} /></label><label>Image description for accessibility (optional)<input value={v.imageAlt} onChange={k('imageAlt')} maxLength={160} /></label><label>YouTube video link (optional)<input value={v.video} onChange={k('video')} maxLength={200} placeholder="https://youtu.be/…" /></label>
     <label>Button text (optional)<input value={v.buttonText} onChange={k('buttonText')} maxLength={40} /></label><label>Button link (https://… or /page)<input value={v.buttonUrl} onChange={k('buttonUrl')} maxLength={300} /></label>
     <div className="cta"><button className="btn p">Save section</button><button type="button" className="btn" onClick={onCancel}>Cancel</button></div></form>);
 }

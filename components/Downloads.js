@@ -3,11 +3,11 @@ import { useState, useRef } from 'react';
 import { WindowsIcon, AppleIcon } from './Icons';
 import { useUser, goLogin } from '@/lib/useUser';
 import { useDismiss } from './Dismiss';
-const items = (dl) => [['Windows', dl?.windows, <WindowsIcon key="w" />], ['macOS', dl?.macos, <AppleIcon key="a" />]];
+const items = (dl) => [['Windows', dl?.windows && '/api/download/windows', <WindowsIcon key="w" />], ['macOS', dl?.macos && '/api/download/macos', <AppleIcon key="a" />]]; // personalised, account-linked download (the real installer URL stays on the server)
 // Not signed in -> login page. Signed in -> real download if a URL exists, otherwise a "being prepared" note.
 function useDownload(onSoon) {
   const user = useUser();
-  return (n, url) => () => { if (!user) return goLogin(); if (url) window.open(url, '_blank', 'noopener'); else onSoon(n); };
+  return (n, url) => () => { if (!user) return goLogin(); if (url) window.location.assign(url); else onSoon(n); };
 }
 export function DownloadButtons({ dl }) {
   const [msg, setMsg] = useState('');

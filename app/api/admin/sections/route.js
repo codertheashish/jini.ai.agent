@@ -6,8 +6,10 @@ import { adminLog } from '@/lib/audit';
 const okUrl = (u) => !u || /^https:\/\/\S+$/i.test(u) || /^\/(?!\/)\S*$/.test(u);
 function clean(b) {
   const title = String(b.title || '').trim().slice(0, 120), body = String(b.body || '').trim().slice(0, 4000), buttonText = String(b.buttonText || '').trim().slice(0, 40), buttonUrl = String(b.buttonUrl || '').trim().slice(0, 300);
+  const image = String(b.image || '').trim().slice(0, 300), imageAlt = String(b.imageAlt || '').trim().slice(0, 160), vm = String(b.video || '').trim().match(/^https:\/\/(?:www\.youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/), videoId = vm ? vm[1] : '';
+  if (image && !okUrl(image)) return { error: 'The image must be a https:// link or an uploaded /uploads/ path.' }; if (String(b.video || '').trim() && !videoId) return { error: 'Enter a valid YouTube link.' };
   if (!title) return { error: 'Title is required.' }; if (!okUrl(buttonUrl)) return { error: 'The button link must start with https:// or /' }; if (buttonText && !buttonUrl) return { error: 'Add a link for the button.' };
-  return { v: { title, body, buttonText, buttonUrl } };
+  return { v: { title, body, buttonText, buttonUrl, image, imageAlt, videoId, video: videoId ? 'https://youtu.be/' + videoId : '' } };
 }
 export async function GET(req) { const g = await guard(req); if (g) return g; return NextResponse.json({ sections: await getSections() }); }
 export async function POST(req) { // create a custom section

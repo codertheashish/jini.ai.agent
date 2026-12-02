@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 const fmt = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const Fact = ({ k, v }) => <div className="fact"><small>{k}</small><b>{v}</b></div>;
 export default function TrialCard() {
-  const [t, setT] = useState(undefined);
-  useEffect(() => { fetch('/api/trial', { cache: 'no-store' }).then((r) => r.json()).then((d) => setT(d.trial || null)).catch(() => setT(null)); }, []);
+  const [t, setT] = useState(undefined), [manual, setManual] = useState(false);
+  useEffect(() => { fetch('/api/trial', { cache: 'no-store' }).then((r) => r.json()).then((d) => { setManual(!!d.manual); setT(d.trial || null); }).catch(() => setT(null)); }, []);
   if (t === undefined) return <p>Loading trial status…</p>;
   if (!t) return <div className="card trial"><span className="tag">Free trial</span><h3>Trial status unavailable</h3><p>The trial service is not reachable right now. Please try again shortly.</p></div>;
   const s = t.state, d = t.daysLeft;
@@ -22,5 +22,5 @@ export default function TrialCard() {
     <Link className="btn p" href="/plans">Explore Subscription Plans</Link></div>);
   if (s === 'no_trial') return (<div className="card trial exp"><span className="tag">Free trial</span><h3>No free trial on this device</h3><p>This device has already used its one free trial.</p><Link className="btn p" href="/plans">Explore Subscription Plans</Link></div>);
   if (s === 'subscribed') return <div className="card trial"><span className="tag">Subscribed</span><h3>Your subscription is active</h3></div>;
-  return (<div className="card trial"><span className="tag">7-Day Free Trial</span><h3>Not activated yet</h3><p>Your trial starts when you first activate Jini Desktop on a device with this account. In Jini Desktop, get the 8-character code, then enter it on the activation page.</p><Link className="btn p" href="/activate">Enter activation code</Link></div>);
+  return (<div className="card trial"><span className="tag">7-Day Free Trial</span><h3>Not activated yet</h3>{manual ? <><p>Your trial starts when you first activate Jini Desktop on a device with this account. In Jini Desktop, get the 8-character code, then enter it on the activation page.</p><Link className="btn p" href="/activate">Enter activation code</Link></> : <><p>Download Jini Desktop from this website while signed in. It activates itself the first time you open it, and your 7-day free trial starts then. Nothing to type.</p><Link className="btn p" href="/downloads">Download Jini Desktop</Link></>}</div>);
 }

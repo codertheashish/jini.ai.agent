@@ -1,12 +1,12 @@
 import './globals.css';
 import Link from 'next/link';
 import { Space_Grotesk, Inter } from 'next/font/google';
-import { NAV, CREATOR } from '@/lib/content';
+import { getSite } from '@/lib/cmsContent';
+import Announcement from '@/components/Announcement';
 import { Social } from '@/components/Icons';
 import { Stores, DownloadMenu } from '@/components/Downloads';
 import AuthNav from '@/components/AuthNav';
 import MobileMenu from '@/components/MobileMenu';
-import site from '@/content/site.json';
 const head = Space_Grotesk({ subsets: ['latin'], variable: '--font-head' });
 const body = Inter({ subsets: ['latin'], variable: '--font-body' });
 export const metadata = {
@@ -16,29 +16,26 @@ export const metadata = {
   openGraph: { title: 'JINI AI', description: 'Your AI. Your Voice. Your Digital Companion.', type: 'website' },
 };
 export const viewport = { themeColor: '#08060b' };
-const COLS = [
-  ['Product', [['/', 'Home'], ['/#features', 'Features'], ['/#experience', 'Experience'], ['/what-is-jini#how', 'How it works'], ['/plans', 'Plans']]],
-  ['Resources', [['/getting-started', 'Getting started'], ['/gemini-api-key', 'Gemini API key'], ['/tutorials', 'Tutorials'], ['/faq', 'FAQ']]],
-  ['Legal', [['/terms', 'Terms and Conditions'], ['/privacy', 'Privacy Policy'], ['/refund-policy', 'Refund and Cancellation'], ['/pricing-policy', 'Subscription and Pricing']]],
-  ['Company', [['/about', 'About Jini'], ['/contact', 'Contact Us'], ['/business-details', 'Business and support details']]],
-];
-export default function Root({ children }) {
-  const dl = site.downloads || {};
+export const dynamic = 'force-dynamic'; // content comes from the admin panel (Redis), so render on request
+export default async function Root({ children }) {
+  const S = await getSite(), dl = S.downloads, CREATOR = S.creator;
   return (<html lang="en" className={`${head.variable} ${body.variable}`}><body>
+    {S.preview && <div style={{ position: 'sticky', top: 0, zIndex: 50, background: '#9b5cff', color: '#fff', padding: '8px 16px', textAlign: 'center', fontSize: '.9rem' }}>Preview: you are seeing unpublished changes. Visitors do not see this. <a href="/api/admin/preview?off=1" style={{ color: '#fff', fontWeight: 700 }}>Exit preview</a></div>}
+    <Announcement a={S.announcement} />
     <a className="skip" href="#main">Skip to content</a>
     <header className="top"><div className="wrap bar">
-      <Link href="/" className="logo"><img src="/jini-icon.png" alt="" width="30" height="30" />JINI AI</Link>
-      <nav className="d" aria-label="Main">{NAV.map(([h, l]) => <Link key={h} href={h}>{l}</Link>)}</nav>
-      <div className="hact"><AuthNav /><DownloadMenu dl={dl} /><MobileMenu nav={NAV} /></div>
+      <Link href="/" className="logo"><img src="/jini-icon.png" alt="" width="30" height="30" />{S.brand}</Link>
+      <nav className="d" aria-label="Main">{S.nav.map(([h, l]) => <Link key={h} href={h}>{l}</Link>)}</nav>
+      <div className="hact"><AuthNav /><DownloadMenu dl={dl} /><MobileMenu nav={S.nav} /></div>
     </div></header>
     <main id="main">{children}</main>
     <footer><div className="wrap">
       <div className="fcols">
-        {COLS.map(([t, links]) => <div key={t}><h4>{t}</h4>{links.map(([h, l]) => <Link key={h} href={h}>{l}</Link>)}</div>)}
-        <div><h4>Get Jini</h4><Stores dl={dl} /></div>
+        {S.footer.map(([t, links]) => <div key={t}><h4>{t}</h4>{links.map(([h, l]) => <Link key={h} href={h}>{l}</Link>)}</div>)}
+        <div><h4>{S.t('footer.get')}</h4><Stores dl={dl} /></div>
       </div>
       <div className="fbot">
-        <div className="who"><img src="/jini-icon.png" alt="" width="40" height="40" /><div><b>JINI AI</b><br />© {new Date().getFullYear()} {CREATOR.name}. A desktop AI agent.</div></div>
+        <div className="who"><img src="/jini-icon.png" alt="" width="40" height="40" /><div><b>{S.brand}</b><br />© {new Date().getFullYear()} {CREATOR.name}. {S.t('footer.tagline')}</div></div>
         <Social c={CREATOR} />
       </div>
     </div></footer>

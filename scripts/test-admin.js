@@ -16,10 +16,16 @@ const G = http.createServer((q, r) => { let b = ''; q.on('data', (d) => (b += d)
   if (m) { if (!tabs.has(m[1])) { r.statusCode = 400; return r.end('{}'); } (sheets[m[1]] = sheets[m[1]] || []).push(...JSON.parse(b).values); return r.end('{}'); }
   r.statusCode = 404; r.end('{}'); }); });
 const adminCookie = () => { const v = String(Date.now() + 36e5); return `${CK}=${v}.${crypto.createHmac('sha256', S).update(v).digest('hex')}`; };
-async function call(path, { method = 'GET', body, cookie, origin = B, ip } = {}) {
+async function call0(path, { method = 'GET', body, cookie, origin = B, ip } = {}) {
   const h = { 'Content-Type': 'application/json' }; if (cookie) h.Cookie = cookie; if (origin) h.Origin = origin; if (ip) h['x-forwarded-for'] = ip;
   const r = await fetch(B + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = {}; try { json = JSON.parse(text); } catch {} return { status: r.status, json, text, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
+}
+const H = require('./auth-helper'); // sign-up / sign-in now need the emailed code: finish that step through the mock mail server so the assertions below stay the same
+async function call(path, o = {}) {
+  const r = await call0(path, o);
+  if (/^\/api\/auth\/sign(up|in)$/.test(path) && r.status === 200 && r.json.otp) return call0('/api/auth/verify-otp', { method: 'POST', ip: o.ip, body: { email: r.json.email, purpose: r.json.purpose, chal: r.json.chal, code: await H.code(r.json.email) } });
+  return r;
 }
 (async () => {
   await new Promise((r) => G.listen(7798, r)); const A = adminCookie(), t = Date.now().toString(36);

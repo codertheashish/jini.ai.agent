@@ -11,9 +11,18 @@
     "test:trial": "node scripts/test-trial.js",
     "desktop:sim": "node scripts/simulate-desktop.js",
     "trial:shift": "node scripts/shift-trial.js",
-    "test:admin": "node scripts/test-admin.js"
+    "test:admin": "node scripts/test-admin.js",
+    "test:session": "node scripts/test-session.js",
+    "test:cms": "node scripts/test-cms.js",
+    "test:plans": "node scripts/test-plans.js",
+    "test:pay": "node scripts/test-pay.js",
+    "test:google": "node scripts/test-google.js",
+    "test:otp": "node scripts/test-otp.js",
+    "test:tutorials": "node scripts/test-tutorials.js",
+    "test:activation": "node scripts/test-activation.js"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "next": "^15.1.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

@@ -1,0 +1,96 @@
+// OTP email authentication, end to end (real routes, real Redis commands against the mock, emails captured by scripts/mock-mail.js).
+// Run the site with OTP_COOLDOWN_SECONDS=60 OTP_HOURLY_LIMIT=6 OTP_IP_HOURLY_LIMIT=200 (the defaults for the first two).
+const crypto = require('crypto'); const H = require('./auth-helper');
+const B = process.env.BASE || 'http://localhost:3333', S = process.env.SESSION_SECRET, MOCK = 'http://127.0.0.1:7799', MAIL = 'http://127.0.0.1:7796';
+let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n}`); };
+const A = (() => { const v = String(Date.now() + 36e5); return 'jini_admin=' + v + '.' + crypto.createHmac('sha256', S).update(v).digest('hex'); })();
+const redis = (a) => fetch(MOCK, { method: 'POST', body: JSON.stringify(a) }).then((r) => r.json()).then((j) => j.result);
+const mail = (p) => fetch(MAIL + p).then((r) => r.json());
+const count = async (to) => (await mail('/__count?to=' + encodeURIComponent(to))).n;
+async function post(p, body, { cookie, ip, origin = B } = {}) { const h = { 'Content-Type': 'application/json', Origin: origin }; if (cookie) h.Cookie = cookie; if (ip) h['x-forwarded-for'] = ip; const r = await fetch(B + p, { method: 'POST', headers: h, body: JSON.stringify(body) }); const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch {} return { status: r.status, json: j, text: t, cookie: (r.headers.get('set-cookie') || '').split(';')[0] }; }
+const me = async (c) => (await (await fetch(B + '/api/auth/me', { headers: { Cookie: c } })).json()).user;
+// sign-in has its own pre-existing limiter (10 tries / 15 min per email); the helper resets it so these tests can exercise the OTP limits themselves
+const sin = async (email, password) => { await redis(['DEL', 'rl:si:' + email]); return post('/api/auth/signin', { email, password }, { ip: '198.51.100.' + Math.floor(Math.random() * 250) }); };
+const clearCd = (e, p) => redis(['DEL', `otpcd:${p}:${e}`]);
+const verify = (o, code, extra = {}) => post('/api/auth/verify-otp', { email: o.email, purpose: o.purpose, chal: o.chal, code, ...extra });
+(async () => {
+  const t = Date.now().toString(36), e = `otp${t}@gmail.com`, PW = 'correct-horse-9';
+  console.log('--- 1. Sign-up needs email verification');
+  ok('invalid email rejected', (await post('/api/auth/signup', { name: 'A', email: 'nope', password: PW })).status === 400);
+  ok('short password rejected', (await post('/api/auth/signup', { name: 'A', email: e, password: 'short' })).status === 400);
+  ok('nothing was emailed for invalid sign-ups', (await count(e)) === 0);
+  const su = await post('/api/auth/signup', { name: 'Otp Tester', email: e, password: PW, }); const s1 = su.json;
+  ok('sign-up returns "verify" step, not a session', su.status === 200 && s1.otp === true && s1.purpose === 'signup' && !su.cookie && !!s1.chal);
+  const m1 = await mail('/__last?to=' + encodeURIComponent(e)); ok('a 6-digit code was emailed', /^\d{6}$/.test(m1.code) && m1.text.includes('10 minutes'));
+  ok('the code is never in the HTTP response', !su.text.includes(m1.code));
+  ok('no session exists after sign-up', (await me('jini_user=x')) === null);
+  const rec = await redis(['GET', `otp:signup:${e}`]); ok('the code is stored only as a hash in Redis', !!rec && !rec.includes(m1.code));
+  const ttl = await redis(['TTL', `otp:signup:${e}`]); ok('the code expires after 10 minutes (TTL set)', ttl > 590 && ttl <= 600);
+  await clearCd(e, 'signup'); const si0 = await sin(e, PW); ok('unverified account: correct password only leads back to email verification (no session)', si0.status === 200 && si0.json.otp === true && si0.json.purpose === 'signup' && !si0.cookie);
+  const m1b = await mail('/__last?to=' + encodeURIComponent(e)); s1.chal = si0.json.chal; m1.code = m1b.code; ok('that request sent a new code (the earlier one is replaced)', m1b.code !== undefined);
+  ok('hashed password is stored as bcrypt, never plain text', await (async () => { const u = JSON.parse(await redis(['GET', 'user:' + e])); return u.hash.startsWith('$2') && !JSON.stringify(u).includes(PW) && u.verified === false; })());
+  console.log('--- 2. Verifying the code');
+  const wrong = m1.code === '000000' ? '111111' : '000000';
+  const w1 = await verify(s1, wrong); ok('wrong code rejected with tries left', w1.status === 400 && w1.json.error.includes('4 tries left'));
+  ok('right code with the wrong challenge token is rejected', (await verify({ ...s1, chal: 'x'.repeat(32) }, m1.code)).status === 400);
+  ok('wrong purpose is rejected (a sign-up code cannot sign anyone in)', (await verify({ ...s1, purpose: 'login' }, m1.code)).status === 400);
+  ok('verify from another origin is refused', (await post('/api/auth/verify-otp', { ...s1, code: m1.code }, { origin: 'https://evil.example' })).status === 403);
+  const v1 = await verify(s1, m1.code); ok('correct code verifies the account and signs in', v1.status === 200 && v1.cookie.startsWith('jini_user=s1.') && (await me(v1.cookie))?.email === e);
+  ok('account is now marked verified', JSON.parse(await redis(['GET', 'user:' + e])).verified === true);
+  ok('the same code cannot be used again (single use)', (await verify(s1, m1.code)).status === 400);
+  console.log('--- 2b. A stranger cannot burn the real user\'s tries');
+  { const e2 = `burn${Date.now().toString(36)}@gmail.com`; await H.signup(B, { name: 'Burn Test', email: e2, password: PW }); await redis(['DEL', 'otpcd:signup:' + e2]); await clearCd(e2, 'login'); const s2 = await sin(e2, PW); const cc = (await mail('/__last?to=' + encodeURIComponent(e2))).code;
+    for (let i = 0; i < 8; i++) await verify({ email: e2, purpose: 'login', chal: 'attacker-' + i }, '000000');
+    const okv = await verify(s2.json, cc); ok('8 wrong-challenge guesses do not burn the real code; the real user still signs in', okv.status === 200); }
+  console.log('--- 3. Sign-in sends a fresh code every time');
+  const bad = await sin(e, 'wrong-password'); const n0 = await count(e);
+  ok('wrong password -> 401 and NO email is sent', bad.status === 401 && (await count(e)) === n0);
+  const si1 = await sin(e, PW); ok('right password -> code requested, but no session yet', si1.status === 200 && si1.json.purpose === 'login' && !si1.cookie);
+  const c1 = (await mail('/__last?to=' + encodeURIComponent(e))).code;
+  ok('immediate second request is blocked by the cooldown (429 + retryAfter)', await (async () => { const r = await sin(e, PW); return r.status === 429 && r.json.retryAfter > 0; })());
+  ok('resend inside the cooldown is blocked', (await post('/api/auth/resend-otp', { email: e, purpose: 'login', chal: si1.json.chal })).status === 429);
+  ok('resend with a wrong challenge token is refused', (await post('/api/auth/resend-otp', { email: e, purpose: 'login', chal: 'nope' })).status === 400);
+  await clearCd(e, 'login'); const rs = await post('/api/auth/resend-otp', { email: e, purpose: 'login', chal: si1.json.chal }); const c2 = (await mail('/__last?to=' + encodeURIComponent(e))).code;
+  ok('resend after the cooldown sends a new code', rs.status === 200 && c2 !== c1);
+  ok('the older code stops working once a new one is sent', (await verify(si1.json, c1)).status === 400);
+  const lg = await verify(si1.json, c2); ok('the new code signs in', lg.status === 200 && (await me(lg.cookie))?.email === e);
+  console.log('--- 4. Expiry, attempt limits and rate limits');
+  await clearCd(e, 'login'); const si2 = await sin(e, PW), c3 = (await mail('/__last?to=' + encodeURIComponent(e))).code;
+  await redis(['EXPIRE', `otp:login:${e}`, '1']); await new Promise((r) => setTimeout(r, 1500));
+  const ex = await verify(si2.json, c3); ok('an expired code is rejected', ex.status === 400 && ex.json.error.includes('expired'));
+  await clearCd(e, 'login'); const si3 = await sin(e, PW), c4 = (await mail('/__last?to=' + encodeURIComponent(e))).code; const wr = c4 === '123456' ? '654321' : '123456';
+  for (let i = 0; i < 5; i++) await verify(si3.json, wr);
+  ok('5 wrong guesses burn the code: even the right code now fails', (await verify(si3.json, c4)).status !== 200);
+  let blocked = false; for (let i = 0; i < 8 && !blocked; i++) { await clearCd(e, 'login'); const r = await sin(e, PW); if (r.status === 429) blocked = true; }
+  ok('hourly cap per address stops code flooding', blocked);
+  const ipx = '203.0.113.' + (Date.now() % 200); let ipBlocked = false; for (let i = 0; i < 205 && !ipBlocked; i++) { const r = await post('/api/auth/forgot', { email: `x${i}.${t}@gmail.com` }, { ip: ipx }); if (r.status === 429) ipBlocked = true; }
+  ok('per-IP cap stops one network from requesting codes in bulk', ipBlocked);
+  console.log('--- 5. Mail failure');
+  await redis(['DEL', `otph:login:${e}`]); await clearCd(e, 'login'); await fetch(MAIL + '/__fail', { method: 'POST', body: JSON.stringify({ on: true }) });
+  const mf = await sin(e, PW); ok('if the email cannot be sent, sign-in fails cleanly (502) and grants nothing', mf.status === 502 && !mf.cookie);
+  await fetch(MAIL + '/__fail', { method: 'POST', body: JSON.stringify({ on: false }) }); ok('the failed attempt does not lock the user out of retrying', (await sin(e, PW)).status === 200);
+  console.log('--- 6. Forgot password');
+  const f = `forgot${t}@gmail.com`, fu = await H.signup(B, { name: 'Forgetful', email: f, password: PW }); await redis(['DEL', 'otpcd:signup:' + f]);
+  const nU = `ghost${t}@gmail.com`, fk = await post('/api/auth/forgot', { email: f }), fg = await post('/api/auth/forgot', { email: nU });
+  ok('forgot answers the same for known and unknown emails (no account discovery)', fk.status === 200 && fg.status === 200 && JSON.stringify(Object.keys(fk.json).sort()) === JSON.stringify(Object.keys(fg.json).sort()) && fk.json.ok === fg.json.ok);
+  ok('email is sent only for the real account', (await count(f)) >= 2 && (await count(nU)) === 0);
+  const rc = (await mail('/__last?to=' + encodeURIComponent(f))).code;
+  ok('weak new password rejected without burning the code', (await post('/api/auth/reset', { ...fk.json, code: rc, password: 'short' })).status === 400);
+  ok('wrong code rejected', (await post('/api/auth/reset', { ...fk.json, code: rc === '000000' ? '111111' : '000000', password: 'brand-new-pass-1' })).status === 400);
+  ok('unknown email cannot be reset', (await post('/api/auth/reset', { ...fg.json, code: '123456', password: 'brand-new-pass-1' })).status === 400);
+  const rs2 = await post('/api/auth/reset', { ...fk.json, code: rc, password: 'brand-new-pass-1' }); ok('correct code + new password resets the password', rs2.status === 200);
+  ok('the reset code is single use', (await post('/api/auth/reset', { ...fk.json, code: rc, password: 'another-pass-22' })).status === 400);
+  ok('old sessions are signed out by a password reset', (await me(fu)) === null);
+  ok('old password no longer works', (await sin(f, PW)).status === 401);
+  await clearCd(f, 'login'); const ns = await H.signin(B, { email: f, password: 'brand-new-pass-1' }); ok('new password works (still needs a fresh sign-in code)', (await me(ns))?.email === f);
+  console.log('--- 7. Existing accounts keep working');
+  const l = `legacy${t}@gmail.com`, salt = crypto.randomBytes(16).toString('hex');
+  await redis(['SET', 'user:' + l, JSON.stringify({ name: 'Legacy', hash: salt + ':' + crypto.scryptSync('old-password-1', salt, 64).toString('hex'), at: Date.now() })]); await redis(['SADD', 'idx:users', l]);
+  const ls = await sin(l, 'old-password-1'); ok('an old account (scrypt hash, no verified flag) signs in with a code', ls.status === 200 && ls.json.purpose === 'login');
+  const lv = await verify(ls.json, (await mail('/__last?to=' + encodeURIComponent(l))).code); ok('…and gets a session', lv.status === 200 && (await me(lv.cookie))?.email === l);
+  const lu = JSON.parse(await redis(['GET', 'user:' + l])); ok('its password hash was upgraded to bcrypt automatically', lu.hash.startsWith('$2') && lu.verified === true);
+  console.log('--- 8. Deactivated accounts');
+  await post('/api/admin/users', { action: 'deactivate', email: l, confirm: true }, { cookie: A }); await clearCd(l, 'login'); const cnt = await count(l);
+  ok('deactivated user: no code is sent and no sign-in', (await sin(l, 'old-password-1')).status === 403 && (await count(l)) === cnt);
+  console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();

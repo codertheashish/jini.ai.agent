@@ -6,61 +6,63 @@ import HeroAvatar from '@/components/HeroAvatar';
 import { Icon, FEATURE_ICONS } from '@/components/Icons';
 import { DownloadButtons } from '@/components/Downloads';
 import { FEATURES } from '@/lib/content';
+import { getSite } from '@/lib/cmsContent';
+import { HOME_RULES as RULES, HOME_STEPS as STEPS, STRIP } from '@/lib/cmsFields';
 import site from '@/content/site.json';
-const RULES = [['7 days free', 'Your trial starts when you first activate Jini on your computer.'], ['One computer per account', 'An account can be active on one computer at a time.'], ['One trial per computer', 'A new account or a reinstall does not start another trial.'], ['Then subscribe', 'When the 7 days end, Jini pauses until you subscribe.']];
-const STEPS = [['Listens', 'Say the wake word or hold push-to-talk.'], ['Thinks', 'Your request goes to Gemini with your own API key, plus tools like web search when needed.'], ['Speaks', 'Jini answers out loud. Your chat history stays on your computer.']];
 const BUILT = {
-  experience: (alt, shots) => (
+  experience: (alt, shots, S) => (
     <section className={`section${alt ? ' alt' : ''}`} id="experience"><div className="wrap">
-      <h2 className="t">Listening. Thinking. Speaking.</h2>
-      <p className="lead">The three states you see every time you talk to Jini.</p>
+      <h2 className="t">{S.t('experience.title')}</h2>
+      <p className="lead">{S.t('experience.lead')}</p>
       <Experience shots={shots} />
     </div></section>
   ),
-  features: (alt, shots) => (
+  features: (alt, shots, S) => (
     <section className={`section${alt ? ' alt' : ''}`} id="features"><div className="wrap">
-      <h2 className="t">What Jini can do</h2>
-      <p className="lead">Features of the Jini desktop app. Availability may vary by operating system.</p>
-      <div className="grid">{FEATURES.map(([t, d], i) => <div key={t} className={`card${i === 0 ? ' wide' : ''}`}><div className="ic"><Icon n={FEATURE_ICONS[i]} /></div><h3>{t}</h3><p>{d}</p></div>)}</div>
+      <h2 className="t">{S.t('features.title')}</h2>
+      <p className="lead">{S.t('features.lead')}</p>
+      <div className="grid">{FEATURES.map(([t, d], i) => <div key={t} className={`card${i === 0 ? ' wide' : ''}`}><div className="ic"><Icon n={FEATURE_ICONS[i]} /></div><h3>{S.t(`features.${i}.t`)}</h3><p>{S.t(`features.${i}.d`)}</p></div>)}</div>
     </div></section>
   ),
-  how: (alt, shots) => (
+  how: (alt, shots, S) => (
     <section className={`section${alt ? ' alt' : ''}`}><div className="wrap">
-      <h2 className="t">How it works</h2><p className="lead">From your voice to a spoken answer in three steps.</p>
-      <div className="steps">{STEPS.map(([t, d], i) => <div className="card" key={t}><span className="n">{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
+      <h2 className="t">{S.t('how.title')}</h2><p className="lead">{S.t('how.lead')}</p>
+      <div className="steps">{STEPS.map(([t, d], i) => <div className="card" key={t}><span className="n">{i + 1}</span><h3>{S.t(`steps.${i}.t`)}</h3><p>{S.t(`steps.${i}.d`)}</p></div>)}</div>
     </div></section>
   ),
-  trial: (alt, shots) => (
+  trial: (alt, shots, S) => (
     <section className={`section${alt ? ' alt' : ''}`} id="trial"><div className="wrap">
-      <h2 className="t">Free for 7 days. Then subscribe.</h2><p className="lead">Simple rules, so everyone gets a fair trial.</p>
-      <div className="rules">{RULES.map(([t, d], i) => <div className="card" key={t}><span className="n">{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
-      <div className="cta" style={{ marginTop: 32 }}><Link className="btn p" href="/plans">See subscription plans</Link><Link className="btn" href="/what-is-jini">How Jini works</Link></div>
+      <h2 className="t">{S.t('trial.title')}</h2><p className="lead">{S.t('trial.lead')}</p>
+      <div className="rules">{RULES.map(([t, d], i) => <div className="card" key={t}><span className="n">{i + 1}</span><h3>{S.t(`rules.${i}.t`)}</h3><p>{S.t(`rules.${i}.d`)}</p></div>)}</div>
+      <div className="cta" style={{ marginTop: 32 }}>{S.t('trial.btn1') && <Link className="btn p" href={S.t('trial.btn1.url') || '/plans'}>{S.t('trial.btn1')}</Link>}{S.t('trial.btn2') && <Link className="btn" href={S.t('trial.btn2.url') || '/what-is-jini'}>{S.t('trial.btn2')}</Link>}</div>
     </div></section>
   ),
 };
 function Custom({ s, alt }) {
   return (<section className={`section${alt ? ' alt' : ''}`} id={`s-${s.id}`}><div className="wrap"><h2 className="t">{s.title}</h2>
     {String(s.body || '').split(/\n{2,}/).filter(Boolean).map((p, i) => <p key={i} className="lead" style={{ maxWidth: 820, margin: '0 0 18px' }}>{p}</p>)}
+    {s.image && <img src={s.image} alt={s.imageAlt || ''} loading="lazy" style={{ maxWidth: '100%', borderRadius: 14, margin: '0 0 22px' }} />}
+    {s.videoId && <iframe className="vid" loading="lazy" title={s.title} src={`https://www.youtube-nocookie.com/embed/${s.videoId}`} allowFullScreen style={{ maxWidth: 820, margin: '0 0 22px' }} />}
     {s.buttonText && s.buttonUrl && <div className="cta" style={{ marginTop: 24 }}><a className="btn p" href={s.buttonUrl}>{s.buttonText}</a></div>}</div></section>);
 }
 export const dynamic = 'force-dynamic'; // sections come from the admin panel, so render on request
 export default async function Home() {
   const sections = (await getSections()).filter((x) => x.enabled);
-  const dl = site.downloads || {};
+  const S = await getSite(), dl = S.downloads;
   const shots = site.screenshots.filter((s) => s.published);
   return (<>
     <section className="hero"><div className="wrap">
       <div>
-        <span className="badge">Desktop AI agent · 7-day free trial</span>
-        <h1>Your AI. Your Voice. Your Digital Companion.</h1>
-        <p>Meet Jini — an intelligent desktop AI agent designed to understand, communicate, and help you interact with your digital world.</p>
+        <span className="badge">{S.t('hero.badge')}</span>
+        <h1>{S.t('hero.title')}</h1>
+        <p>{S.t('hero.text')}</p>
         <DownloadButtons dl={dl} />
-        <div className="cta" style={{ marginTop: 18 }}><Link className="btn" href="/what-is-jini#how">How Jini Works</Link><Link className="btn" href="/what-is-jini#can-do">What Can Jini Do?</Link></div>
-        <p className="hint">Move your mouse — Jini follows you.</p>
+        {(S.t('hero.btn1') || S.t('hero.btn2')) && <div className="cta" style={{ marginTop: 18 }}>{S.t('hero.btn1') && <Link className="btn" href={S.t('hero.btn1.url') || '/'}>{S.t('hero.btn1')}</Link>}{S.t('hero.btn2') && <Link className="btn" href={S.t('hero.btn2.url') || '/'}>{S.t('hero.btn2')}</Link>}</div>}
+        {S.t('hero.hint') && <p className="hint">{S.t('hero.hint')}</p>}
       </div>
       <HeroAvatar />
     </div></section>
-    <div className="strip"><div className="wrap">{['Voice conversation', 'Wake word', 'Push-to-talk', 'Local history', 'Web search', 'App control'].map((x) => <span key={x}>{x}</span>)}</div></div>
-    {sections.map((x, i) => (x.type === 'custom' ? <Custom key={x.id} s={x} alt={i % 2 === 1} /> : BUILT[x.key] ? <Fragment key={x.id}>{BUILT[x.key](i % 2 === 1, shots)}</Fragment> : null))}
+    <div className="strip"><div className="wrap">{STRIP.map((_, i) => S.t(`strip.${i}`)).filter(Boolean).map((x, i) => <span key={i}>{x}</span>)}</div></div>
+    {sections.map((x, i) => (x.type === 'custom' ? <Custom key={x.id} s={x} alt={i % 2 === 1} /> : BUILT[x.key] ? <Fragment key={x.id}>{BUILT[x.key](i % 2 === 1, shots, S)}</Fragment> : null))}
   </>);
 }

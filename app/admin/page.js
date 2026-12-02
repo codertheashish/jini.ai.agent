@@ -2,6 +2,11 @@
 import { useState, useEffect } from 'react';
 import PasswordInput from '@/components/PasswordInput';
 import DevicesPanel from '@/components/DevicesPanel';
+import ContentEditor from '@/components/admin/ContentEditor';
+import PlansEditor from '@/components/admin/PlansEditor';
+import PaymentsPanel from '@/components/admin/PaymentsPanel';
+import ActivationsPanel from '@/components/admin/ActivationsPanel';
+import TutorialsPanel from '@/components/admin/TutorialsPanel';
 import { AdminNav, Dashboard, Users, Logins, Sections, ActivityLog, Integrations, SheetLinks } from '@/components/admin/AdminKit';
 const LIMIT = 3.5 * 1024 * 1024;
 // Laptop-size screenshots (up to 2560 px wide) keep full detail; bigger files are re-encoded before upload.
@@ -42,6 +47,11 @@ export default function Admin() {
     {tab === 'dashboard' && <Dashboard setTab={setTab} />}
     {tab === 'users' && <Users onHistory={(e) => { setHist(e); setTab('logins'); }} />}
     {tab === 'logins' && <Logins email={hist} clear={() => setHist('')} />}
+    {tab === 'website' && <ContentEditor />}
+    {tab === 'plans' && <PlansEditor />}
+    {tab === 'payments' && <PaymentsPanel />}
+    {tab === 'activations' && <ActivationsPanel />}
+    {tab === 'tutorials' && <TutorialsPanel />}
     {tab === 'sections' && <Sections />}
     {tab === 'devices' && <DevicesPanel />}
     {tab === 'activity' && <ActivityLog />}
