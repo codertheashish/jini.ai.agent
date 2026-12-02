@@ -19,5 +19,8 @@ export async function POST(req) {
     if (await hit('rl:payc:' + u.email, 10, 600)) return err('Too many attempts. Try again in a few minutes.', 429);
     const a = await getJ('acct:' + u.email); if ((a && a.subscription === 'active') || hasAccess(await getSub(u.email))) return err('You already have an active subscription.', 409);
     return NextResponse.json(await createCheckout(u, k, cfg), { headers: { 'Cache-Control': 'no-store' } });
-  } catch (e) { return err(e.status && e.status < 500 ? e.message : 'Could not start the payment. Please try again.', e.status || 502); }
+  } catch (e) {
+    if (e.code === 'RZP_AUTH') return err(e.message, 503);
+    return err(e.status && e.status < 500 ? e.message : 'Could not start the payment. Please try again.', e.status || 502);
+  }
 }

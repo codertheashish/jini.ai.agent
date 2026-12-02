@@ -28,7 +28,7 @@ const plansBody = (cfg, f) => { const b = { plans: Object.fromEntries(['monthly'
 (async () => {
   console.log('--- 1. Security basics (always)');
   const u0 = await user('base');
-  ok('create without login -> 401', (await call('/api/pay/create', { method: 'POST', body: { plan: 'monthly' } })).status === 401);
+  ok('logged-out customer cannot create checkout -> 401', (await call('/api/pay/create', { method: 'POST', body: { plan: 'monthly' } })).status === 401);
   ok('create from another origin -> 403', (await call('/api/pay/create', { method: 'POST', cookie: u0.c, origin: 'https://evil.example', body: { plan: 'monthly' } })).status === 403);
   ok('verify without login -> 401', (await call('/api/pay/verify', { method: 'POST', body: {} })).status === 401);
   ok('webhook with no signature -> 400', (await hook({ event: 'payment.captured' }, { noSig: true })).status === 400);
@@ -54,6 +54,10 @@ const plansBody = (cfg, f) => { const b = { plans: Object.fromEntries(['monthly'
   await adm('/api/admin/plans', { method: 'PUT', body: plansBody(cfg0, (p) => { p.monthly.price = 499; p.monthly.status = 'available'; p.yearly.price = 4999; p.yearly.status = 'available'; p.lifetime.price = 9999; p.lifetime.status = 'available'; }) });
   const on = await adm('/api/admin/plans', { method: 'POST', body: { action: 'payments', on: true } }); ok('payments activated in Admin', on.json.state?.active === true && on.json.state.mode === 'test');
   const eager = await rz('/__state'); ok('Razorpay Plans were created for the recurring prices (monthly + yearly)', Object.keys(eager.plans).length === 2 && Object.values(eager.plans).some((p) => p.item.amount === 49900 && p.period === 'monthly') && Object.values(eager.plans).some((p) => p.item.amount === 499900 && p.period === 'yearly'));
+  await rz('/__authfail', { body: { enabled: true } });
+  const providerAuth = await call('/api/pay/create', { method: 'POST', cookie: u0.c, body: { plan: 'monthly' } });
+  ok('Razorpay credential rejection is reported as a provider issue, not a customer login failure', providerAuth.status === 503 && providerAuth.json.error.includes('payment provider') && providerAuth.json.error.includes('sign-in is valid'));
+  await rz('/__authfail', { body: { enabled: false } });
   console.log('--- 3. Create-order rules');
   ok('unknown plan -> 403', (await call('/api/pay/create', { method: 'POST', cookie: u0.c, body: { plan: 'platinum' } })).status === 403);
   await adm('/api/admin/plans', { method: 'PUT', body: plansBody((await adm('/api/admin/plans')).json.config, (p) => { p.yearly.status = 'coming_soon'; }) });
@@ -97,6 +101,7 @@ const plansBody = (cfg, f) => { const b = { plans: Object.fromEntries(['monthly'
   console.log('--- 6. Monthly subscription, price change and grandfathering');
   const M1 = await user('m1'); await seedAcct(M1.e);
   const s1 = await call('/api/pay/create', { method: 'POST', cookie: M1.c, body: { plan: 'monthly' } }); ok('subscription created on Razorpay', s1.status === 200 && s1.json.kind === 'subscription' && !!s1.json.subscriptionId);
+  ok('first Gmail account receives checkout prefill for its own signed-in identity', s1.json.prefill?.email === M1.e);
   const planA = (await rz('/__state')).subs[s1.json.subscriptionId].plan_id, end1 = Math.floor(Date.now() / 1000) + 30 * 86400;
   ok('it uses the Razorpay Plan for ₹499', (await rz('/__state')).plans[planA].item.amount === 49900);
   await rz('/__payment', { body: { id: 'pay_M1', amount: 49900, order_id: 'order_x' } }); await rz('/__sub', { body: { id: s1.json.subscriptionId, status: 'active', current_end: end1 } });
@@ -111,6 +116,7 @@ const plansBody = (cfg, f) => { const b = { plans: Object.fromEntries(['monthly'
   ok('the old ₹499 Razorpay Plan still exists for existing customers', !!st2.plans[planA]);
   const M2 = await user('m2'); await seedAcct(M2.e);
   const s2 = await call('/api/pay/create', { method: 'POST', cookie: M2.c, body: { plan: 'monthly' } });
+  ok('a different signed-in Gmail account can start its own checkout', M2.e !== M1.e && s2.status === 200 && s2.json.prefill?.email === M2.e && s2.json.subscriptionId !== s1.json.subscriptionId);
   ok('NEW customer is put on the new price (₹599 plan)', (await rz('/__state')).subs[s2.json.subscriptionId].plan_id === planB && s2.json.amount === 59900);
   const sub1 = (await adm('/api/admin/payments')).json.subscriptions.find((s) => s.email === M1.e);
   ok('EXISTING customer keeps price version 1 and ₹499', sub1.priceVersion === 1 && sub1.amountMinor === 49900 && sub1.rzpPlanId === planA);

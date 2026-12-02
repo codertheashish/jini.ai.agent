@@ -17,11 +17,11 @@ export default function CheckoutButton({ plan, label = 'Subscribe' }) {
   async function pay() {
     setBusy(true); setMsg({ t: '', ok: false });
     try {
-      const r = await fetch('/api/pay/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan }) }), j = await r.json().catch(() => ({}));
+      const r = await fetch('/api/pay/create', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan }) }), j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Could not start the payment.');
       await loadCheckout();
       const o = { key: j.keyId, name: j.name, description: j.description, prefill: j.prefill, theme: { color: '#9b5cff' }, modal: { ondismiss: () => setBusy(false) },
-        handler: async (resp) => { try { const v = await fetch('/api/pay/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resp) }), vj = await v.json().catch(() => ({})); if (!v.ok) throw new Error(vj.error || 'Could not confirm the payment.'); setMsg({ t: 'Payment received. Your subscription is active.', ok: true }); } catch (e) { setMsg({ t: e.message, ok: false }); } setBusy(false); } };
+        handler: async (resp) => { try { const v = await fetch('/api/pay/verify', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resp) }), vj = await v.json().catch(() => ({})); if (!v.ok) throw new Error(vj.error || 'Could not confirm the payment.'); setMsg({ t: 'Payment received. Your subscription is active.', ok: true }); } catch (e) { setMsg({ t: e.message, ok: false }); } setBusy(false); } };
       if (j.kind === 'order') o.order_id = j.orderId; else o.subscription_id = j.subscriptionId;
       const rp = new window.Razorpay(o); rp.on('payment.failed', (x) => { setMsg({ t: x?.error?.description || 'The payment failed. You have not been charged.', ok: false }); setBusy(false); }); rp.open();
     } catch (e) { setMsg({ t: e.message, ok: false }); setBusy(false); }
