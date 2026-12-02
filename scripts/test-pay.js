@@ -1,5 +1,5 @@
 // Razorpay integration test against a LOCAL MOCK of the Razorpay API (scripts/mock-razorpay.js). No real money, no network.
-// Needs mock redis (7799), mock razorpay (7797) and the site (BASE) with the same SESSION_SECRET and the RAZORPAY_* test env.
+// Needs mock redis (7799), mock mail (7796), mock Razorpay (7797), the Google test preload, and the site (BASE) with matching test env.
 // EXPECT_PAYMENTS=false runs the "payments disabled" checks; EXPECT_PAYMENTS=true runs the full flow.
 const crypto = require('crypto');
 const B = process.env.BASE || 'http://localhost:3333', MOCK = 'http://127.0.0.1:7799', RZ = 'http://127.0.0.1:7797', S = process.env.SESSION_SECRET, KS = 'secretmock', WH = 'whsecretmock', ON = process.env.EXPECT_PAYMENTS === 'true';
@@ -20,6 +20,16 @@ async function call(path, o = {}) {
 }
 const adm = (p, o = {}) => call(p, { cookie: A, ...o });
 async function user(tag) { const e = `pay${tag}${Date.now().toString(36)}@gmail.com`, r = await call('/api/auth/signup', { method: 'POST', body: { name: 'Pay ' + tag, email: e, password: 'password123' } }); return { e, c: r.cookie }; }
+async function googleUser(email) {
+  const start = await fetch(B + '/api/auth/google', { redirect: 'manual' });
+  const stateCookie = (start.headers.getSetCookie?.() || []).find((c) => c.startsWith('g_state='))?.split(';')[0];
+  if (!stateCookie) throw new Error('Google sign-in did not set its state cookie.');
+  const state = stateCookie.slice('g_state='.length);
+  const callback = await fetch(`${B}/api/auth/google/callback?code=${encodeURIComponent('ok|' + email)}&state=${encodeURIComponent(state)}`, { redirect: 'manual', headers: { Cookie: stateCookie, Origin: B } });
+  const sessionCookie = (callback.headers.getSetCookie?.() || []).find((c) => c.startsWith('jini_user='))?.split(';')[0];
+  if (!sessionCookie) throw new Error('Google sign-in did not set a customer session.');
+  return { e: email, c: sessionCookie };
+}
 const seedAcct = (e, extra = {}) => redis(['SET', 'acct:' + e, JSON.stringify({ email: e, deviceId: 'dev-' + e, deviceAt: Date.now(), subscription: 'none', status: 'trial', start: Date.now() - 9 * 864e5, expiry: Date.now() - 2 * 864e5, ...extra })]);
 const trial = async (u) => (await call('/api/trial', { cookie: u.c })).json.trial;
 let evn = 0; const hook = (evt, o = {}) => { const raw = JSON.stringify(evt), headers = { 'x-razorpay-signature': o.badSig ? 'bad' : hm(raw, WH), 'x-razorpay-event-id': o.id || 'evt_' + Date.now() + '_' + ++evn }; if (o.noSig) delete headers['x-razorpay-signature']; return call('/api/pay/webhook', { method: 'POST', raw, headers, origin: '' }); };
@@ -54,6 +64,11 @@ const plansBody = (cfg, f) => { const b = { plans: Object.fromEntries(['monthly'
   await adm('/api/admin/plans', { method: 'PUT', body: plansBody(cfg0, (p) => { p.monthly.price = 499; p.monthly.status = 'available'; p.yearly.price = 4999; p.yearly.status = 'available'; p.lifetime.price = 9999; p.lifetime.status = 'available'; }) });
   const on = await adm('/api/admin/plans', { method: 'POST', body: { action: 'payments', on: true } }); ok('payments activated in Admin', on.json.state?.active === true && on.json.state.mode === 'test');
   const eager = await rz('/__state'); ok('Razorpay Plans were created for the recurring prices (monthly + yearly)', Object.keys(eager.plans).length === 2 && Object.values(eager.plans).some((p) => p.item.amount === 49900 && p.period === 'monthly') && Object.values(eager.plans).some((p) => p.item.amount === 499900 && p.period === 'yearly'));
+  const G1 = await googleUser(`google1${Date.now().toString(36)}@gmail.com`), G2 = await googleUser(`google2${Date.now().toString(36)}@gmail.com`);
+  await seedAcct(G1.e); await seedAcct(G2.e);
+  const g1 = await call('/api/pay/create', { method: 'POST', cookie: G1.c, body: { plan: 'monthly' } });
+  const g2 = await call('/api/pay/create', { method: 'POST', cookie: G2.c, body: { plan: 'monthly' } });
+  ok('two different Google Gmail sessions can create separate monthly checkouts without admin cookies', G1.e !== G2.e && g1.status === 200 && g2.status === 200 && g1.json.prefill?.email === G1.e && g2.json.prefill?.email === G2.e && g1.json.subscriptionId !== g2.json.subscriptionId);
   await rz('/__authfail', { body: { enabled: true } });
   const providerAuth = await call('/api/pay/create', { method: 'POST', cookie: u0.c, body: { plan: 'monthly' } });
   ok('Razorpay credential rejection is reported as a provider issue, not a customer login failure', providerAuth.status === 503 && providerAuth.json.error.includes('payment provider') && providerAuth.json.error.includes('sign-in is valid'));
