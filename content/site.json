@@ -1,5 +1,46 @@
 {
-  "screenshots": [],
+  "screenshots": [
+    {
+      "id": "3c11b3c34acf",
+      "title": "Listening",
+      "description": "Jini hears your wake word or push-to-talk and starts capturing your voice",
+      "category": "Listening",
+      "file": "/uploads/3c11b3c34acf.jpg",
+      "published": true
+    },
+    {
+      "id": "8ff395675ca5",
+      "title": "Thinking",
+      "description": "Your request is processed with Gemini and any tools Jini needs.",
+      "category": "Thinking",
+      "file": "/uploads/8ff395675ca5.jpg",
+      "published": true
+    },
+    {
+      "id": "bc3b18d30b88",
+      "title": "Speaking",
+      "description": "Jini answers out loud while the interface shows the reply.",
+      "category": "Speaking",
+      "file": "/uploads/bc3b18d30b88.jpg",
+      "published": true
+    },
+    {
+      "id": "8dfca4bfd42f",
+      "title": "Muted",
+      "description": "Jini's microphone is muted, so it doesn't capture or process your voice until you unmute it.",
+      "category": "Gallery",
+      "file": "/uploads/8dfca4bfd42f.jpg",
+      "published": true
+    },
+    {
+      "id": "049910a1106e",
+      "title": "System Status",
+      "description": "Displays real-time CPU, RAM, Disk, Network, GPU usage, and system temperature.",
+      "category": "Gallery",
+      "file": "/uploads/049910a1106e.jpg",
+      "published": true
+    }
+  ],
   "tutorials": [],
   "downloads": {
     "windows": "",
