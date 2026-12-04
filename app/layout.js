@@ -18,7 +18,7 @@ export const metadata = {
 export const viewport = { themeColor: '#08060b' };
 export const dynamic = 'force-dynamic'; // content comes from the admin panel (Redis), so render on request
 export default async function Root({ children }) {
-  const S = await getSite(), dl = S.downloads, CREATOR = S.creator;
+  const S = await getSite(), dl = S.downloadFlags, CREATOR = S.creator; // dl = which installers exist (yes/no), never their web addresses
   return (<html lang="en" className={`${head.variable} ${body.variable}`}><body>
     {S.preview && <div style={{ position: 'sticky', top: 0, zIndex: 50, background: '#9b5cff', color: '#fff', padding: '8px 16px', textAlign: 'center', fontSize: '.9rem' }}>Preview: you are seeing unpublished changes. Visitors do not see this. <a href="/api/admin/preview?off=1" style={{ color: '#fff', fontWeight: 700 }}>Exit preview</a></div>}
     <Announcement a={S.announcement} />

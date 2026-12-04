@@ -9,11 +9,14 @@ export default function PaymentsPanel() {
   useEffect(() => { load(''); }, []);
   const act = async (body, ok) => { setBusy(true); setMsg({ t: '', ok: true }); try { await api('/api/admin/payments', 'POST', { ...body, confirm: true }); setMsg({ t: ok, ok: true }); await load(); } catch (e) { setMsg({ t: e.message, ok: false }); } setBusy(false); };
   const refund = (p) => { const left = p.amountMinor - (p.refunds || []).reduce((n, r) => n + r.amountMinor, 0), a = prompt(`Refund how many ₹? Leave empty for the full remaining ${money(left, p.currency)}.`, ''); if (a === null) return; if (!confirm(`Refund ${a ? '₹' + a : money(left, p.currency)} to ${p.email}? ${a ? '' : 'A full refund also ends their access.'}`)) return; act({ action: 'refund', paymentId: p.id, amount: a }, 'Refund requested.'); };
+  const check = () => act({ action: 'check_connection' }, 'Razorpay accepted your API keys.');
   if (!d) return <p>{msg.t || 'Loading…'}</p>; const s = d.state;
   return (<>
+    {d.health && <div className="card" role="alert" style={{ borderColor: '#e5484d' }}><b style={{ color: '#e5484d' }}>Customers are being blocked: {d.health.code === 'RZP_AUTH' ? 'Razorpay is rejecting your API keys' : 'Razorpay problem'}</b><p>{d.health.message}</p><small>Last seen {T(d.health.t)} · {d.health.mode} mode</small></div>}
     <div className="card"><p>Mode: <b>{s.mode === 'live' ? 'LIVE' : 'Test'}</b> · Customers can pay: <b>{s.active ? 'YES' : 'NO'}</b> · Webhook secret: <b>{d.webhookConfigured ? 'set' : 'not set'}</b>{!s.active && <small> — {s.blockers.join('; ')}</small>}</p>
       <p className="cap">Webhook URL for the Razorpay dashboard: <code>{typeof location !== 'undefined' ? location.origin : ''}/api/pay/webhook</code> — events: payment.captured, payment.failed, order.paid, subscription.activated, subscription.charged, subscription.halted, subscription.cancelled, subscription.completed, subscription.paused, subscription.resumed, refund.created, refund.processed.</p>
-      <button className="btn sm" disabled={busy} onClick={() => confirm('Create Razorpay Plans for the current monthly and yearly prices now?') && act({ action: 'sync_plans' }, 'Razorpay Plans are in sync with your current prices.')}>Sync Razorpay Plans</button></div>
+      <p className="cap">Key in use: <code>{d.keys.maskedKeyId || 'none'}</code> ({d.keys.mode}){d.keys.cleaned.length > 0 && <> · stray spaces/quotes were removed from {d.keys.cleaned.join(', ')}</>}</p>
+      <button className="btn sm" disabled={busy} onClick={check}>Check Razorpay connection</button></div>
     <p role="status" className={msg.ok ? 'ok' : 'err'}>{msg.t}</p>
     <div className="srow" style={{ gap: 8, padding: 0 }}><input aria-label="Search" placeholder="Search email or payment id" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} /><button className="btn sm" onClick={() => load()}>Search</button></div>
     <h3>Subscriptions ({d.subscriptions.length})</h3>

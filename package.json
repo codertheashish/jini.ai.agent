@@ -17,6 +17,7 @@
     "test:plans": "node scripts/test-plans.js",
     "test:pay": "node scripts/test-pay.js",
     "test:google": "node scripts/test-google.js",
+    "test:downloads": "node scripts/test-downloads.js",
     "test:otp": "node scripts/test-otp.js",
     "test:tutorials": "node scripts/test-tutorials.js",
     "test:activation": "node scripts/test-activation.js"

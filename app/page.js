@@ -48,7 +48,7 @@ function Custom({ s, alt }) {
 export const dynamic = 'force-dynamic'; // sections come from the admin panel, so render on request
 export default async function Home() {
   const sections = (await getSections()).filter((x) => x.enabled);
-  const S = await getSite(), dl = S.downloads;
+  const S = await getSite(), dl = S.downloadFlags;
   const shots = site.screenshots.filter((s) => s.published);
   return (<>
     <section className="hero"><div className="wrap">

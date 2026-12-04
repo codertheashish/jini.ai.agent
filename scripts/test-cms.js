@@ -46,7 +46,7 @@ const EMPTY = { text: {}, nav: null, footer: null, pages: {}, announcement: null
   ok('navigation override shown', live.includes('>Start</a>') && live.includes('>Pricing</a>'));
   ok('announcement bar shown', live.includes('Big news today'));
   ok('edited page shown on live site', (await page('/about')).includes('About us (edited)') && (await page('/about')).includes('Body X'));
-  ok('download link override used', (await page('/downloads')).includes('https://example.com/jini-setup.exe'));
+  { const dp = await page('/downloads'); ok('download override takes effect (Windows shows Available now) without exposing the installer address', dp.includes('Available now.') && !dp.includes('https://example.com/jini-setup.exe')); }
   ok('unedited pages keep original text', (await page('/faq')).includes('Is Jini available to download?'));
   console.log('--- 6. Sections with image and video');
   const sec = await call('/api/admin/sections', { method: 'POST', cookie: A, body: { title: 'Media section', body: 'Hello', image: '/uploads/abc.png', imageAlt: 'Alt text', video: 'https://youtu.be/dQw4w9WgXcQ' } });

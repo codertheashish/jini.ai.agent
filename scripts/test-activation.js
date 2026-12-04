@@ -11,7 +11,9 @@ async function api(p, { method = 'GET', body, cookie, ip, origin = B } = {}) { c
 const adm = (p, o = {}) => api(p, { cookie: A, ...o });
 // what the desktop app does: find the slot in its own installer file and read the token out of it
 const tokenFrom = (buf) => { const i = buf.indexOf(SLOT_PREFIX); if (i < 0) return null; const v = buf.subarray(i + 26, i + 26 + 64).toString().replace(/[.#]+$/, ''); return v.includes('#') ? null : v; };
-const download = async (cookie, os = 'windows', extra = {}) => { const r = await fetch(B + '/api/download/' + os, { headers: { Cookie: cookie, ...extra }, redirect: 'manual' }); const buf = Buffer.from(await r.arrayBuffer()); return { r, buf, token: tokenFrom(buf) }; };
+// Downloads now need a plan choice first: ask the server for a short-lived link (free trial), then open that link.
+const authorize = (cookie, os = 'windows', plan = 'trial') => fetch(B + '/api/download/authorize', { method: 'POST', headers: { Cookie: cookie, Origin: B, 'Content-Type': 'application/json' }, body: JSON.stringify({ os, plan }) });
+const download = async (cookie, os = 'windows', extra = {}) => { const a = await authorize(cookie, os); if (!a.ok) return { r: { status: a.status, headers: a.headers }, buf: Buffer.alloc(0), token: null }; const { url } = await a.json(); const r = await fetch(B + url, { headers: { Cookie: cookie, ...extra }, redirect: 'manual' }); const buf = Buffer.from(await r.arrayBuffer()); return { r, buf, token: tokenFrom(buf) }; };
 const activate = (token, devSeed, ip = '198.51.100.7', extra = {}) => api('/api/device/auto-activate', { method: 'POST', ip, body: { token, deviceHash: dev(devSeed), deviceName: 'DESKTOP-TEST', os: 'Windows 11', appVersion: '1.0.0', ...extra } });
 const status = (tok) => fetch(B + '/api/device/status', { headers: { Authorization: 'Bearer ' + tok } }).then((r) => r.json());
 const mkuser = async (t) => { const e = `act${t}${Date.now().toString(36)}@gmail.com`; return { e, c: await H.signup(B, { name: 'Act ' + t, email: e, password: 'password123' }) }; };
@@ -22,7 +24,7 @@ const mkuser = async (t) => { const e = `act${t}${Date.now().toString(36)}@gmail
   const anon = await fetch(B + '/api/download/windows', { redirect: 'manual' }); ok('not signed in: download redirects to login (no file, no token)', anon.status >= 300 && anon.status < 400 && (anon.headers.get('location') || '').includes('/login'));
   const U1 = await mkuser('one'); ok('unknown platform -> 404', (await fetch(B + '/api/download/linux', { headers: { Cookie: U1.c } })).status === 404);
   ok('cross-site request cannot trigger a download (403)', (await fetch(B + '/api/download/windows', { headers: { Cookie: U1.c, 'Sec-Fetch-Site': 'cross-site' } })).status === 403);
-  ok('platform without an installer URL says "being prepared" (404)', (await fetch(B + '/api/download/macos', { headers: { Cookie: U1.c } })).status === 404);
+  ok('platform without an installer URL says "being prepared" (404)', (await authorize(U1.c, 'macos')).status === 404);
   ok('no activation exists before the first download, so no trial yet', !(await redis(['GET', 'acct:' + U1.e])) && (await api('/api/trial', { cookie: U1.c })).json.trial.state === 'not_activated');
   const d1 = await download(U1.c);
   ok('download streams the real installer (same size, attachment, never cached)', d1.r.status === 200 && d1.buf.length === orig.length && /attachment/.test(d1.r.headers.get('content-disposition')) && d1.r.headers.get('cache-control') === 'no-store');
@@ -52,9 +54,10 @@ const mkuser = async (t) => { const e = `act${t}${Date.now().toString(36)}@gmail
   const U2 = await mkuser('two'); const d2 = await download(U2.c); const a4 = await activate(d2.token, 'pc-one'); ok('a computer that already used its trial links the account but starts NO new trial (existing rule kept)', a4.status === 200 && a4.json.trial.state === 'no_trial' && /already used/i.test(a4.json.message));
   ok('that token is spent and cannot be reused on another computer', (await activate(d2.token, 'pc-three')).status === 401);
   console.log('--- 6. Expiry, revoke, deactivated accounts');
-  const d3 = await download(U2.c), id3 = (await adm('/api/admin/activations?q=' + U2.e)).json.rows.find((r) => r.status === 'issued').id;
+  const U6 = await mkuser('six'); // U2's computer already used its trial, so the server now (correctly) refuses it another free-trial download
+  const d3 = await download(U6.c), id3 = (await adm('/api/admin/activations?q=' + U6.e)).json.rows.find((r) => r.status === 'issued').id;
   const r3 = JSON.parse(await redis(['GET', 'dl:' + id3])); r3.exp = Date.now() - 1000; await redis(['SET', 'dl:' + id3, JSON.stringify(r3)]); const ex = await activate(d3.token, 'pc-two-b'); ok('an expired token is rejected', ex.status === 401 && ex.json.code === 'EXPIRED');
-  const d4 = await download(U2.c), id4 = (await adm('/api/admin/activations?q=' + U2.e)).json.rows.find((r) => r.status === 'issued').id;
+  const d4 = await download(U6.c), id4 = (await adm('/api/admin/activations?q=' + U6.e)).json.rows.find((r) => r.status === 'issued').id;
   ok('revoke needs admin', (await api('/api/admin/activations', { method: 'POST', body: { action: 'revoke', id: id4, confirm: true } })).status === 401);
   ok('admin can revoke a token', (await adm('/api/admin/activations', { method: 'POST', body: { action: 'revoke', id: id4, confirm: true } })).status === 200 && (await activate(d4.token, 'pc-two-b')).status === 401);
   const U3 = await mkuser('three'); const d5 = await download(U3.c); await adm('/api/admin/users', { method: 'POST', body: { action: 'deactivate', email: U3.e, confirm: true } });
@@ -69,7 +72,7 @@ const mkuser = async (t) => { const e = `act${t}${Date.now().toString(36)}@gmail
   await redis(['SET', 'cms:content:pub', JSON.stringify({ text: {}, nav: null, footer: null, pages: {}, announcement: null, downloads: { windows: INST + '/plain.exe', macos: '' } })]); await new Promise((r) => setTimeout(r, 4500));
   const U5 = await mkuser('five'); const dp = await download(U5.c); ok('an installer without the slot still downloads, and is flagged for the admin', dp.r.status === 200 && dp.token === null && (await adm('/api/admin/activations')).json.counts.unstamped >= 1);
   await redis(['SET', 'cms:content:pub', JSON.stringify({ text: {}, nav: null, footer: null, pages: {}, announcement: null, downloads: { windows: 'http://127.0.0.1:1/x.exe', macos: '' } })]); await new Promise((r) => setTimeout(r, 4500));
-  const before = (await adm('/api/admin/activations')).json.rows.length; const bad = await fetch(B + '/api/download/windows', { headers: { Cookie: U5.c } }); ok('unreachable installer -> 502 and no orphan token is created', bad.status === 502 && (await adm('/api/admin/activations')).json.rows.length === before);
+  const before = (await adm('/api/admin/activations')).json.rows.length; const bad = (await download(U5.c)).r; ok('unreachable installer -> 502 and no orphan token is created', bad.status === 502 && (await adm('/api/admin/activations')).json.rows.length === before);
   console.log('--- 9. Admin history and manual-code switch');
   ok('admin list requires admin', (await api('/api/admin/activations')).status === 401);
   const act = (await adm('/api/admin/activations')).json.rows.find((r) => r.email === U1.e && r.status === 'activated' && r.outcome === 'trial_started'); ok('admin sees device details and network for an activation', !!act && act.device.name === 'DESKTOP-TEST' && act.device.os === 'Windows 11' && act.device.appVersion === '1.0.0' && !!act.activationIp && act.outcome === 'trial_started');

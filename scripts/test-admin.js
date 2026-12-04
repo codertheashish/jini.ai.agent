@@ -36,37 +36,36 @@ async function call(path, o = {}) {
   ok('forged admin cookie -> 401', (await call('/api/admin/stats', { cookie: `${CK}=9999999999999.deadbeef` })).status === 401);
   console.log('--- 2. Login monitoring');
   const a = `alice${t}@gmail.com`, c = `cara${t}@gmail.com`;
-  const su = await call('/api/auth/signup', { method: 'POST', body: { name: 'Alice Tester', email: a, password: 'password123' }, ip: '203.0.113.5' }); ok('sign-up works', su.status === 200);
-  await call('/api/auth/signup', { method: 'POST', body: { name: 'Cara Two', email: c, password: 'password123' } });
+  const su = await call('/api/auth/signin', { method: 'POST', body: { name: 'Alice Tester', email: a, password: 'password123' }, ip: '203.0.113.5' }); ok('sign-up works', su.status === 200);
+  await call('/api/auth/signin', { method: 'POST', body: { name: 'Cara Two', email: c, password: 'password123' } });
   const si = await call('/api/auth/signin', { method: 'POST', body: { email: a, password: 'password123' }, ip: '203.0.113.9' }); ok('sign-in works', si.status === 200); const aliceCookie = si.cookie;
-  ok('wrong password -> 401', (await call('/api/auth/signin', { method: 'POST', body: { email: a, password: 'nope-nope' }, ip: '203.0.113.9' })).status === 401);
-  ok('unknown email -> 401', (await call('/api/auth/signin', { method: 'POST', body: { email: `ghost${t}@x.co`, password: 'whatever1' } })).status === 401);
+  { const pw = await call0('/api/auth/signin', { method: 'POST', body: { email: a, password: 'nope-nope' }, ip: '203.0.113.9' }); ok('a password is ignored: sign-in only sends a code and grants no session', pw.status === 200 && pw.json.otp === true && !pw.cookie); }
+  { const gh = await call0('/api/auth/signin', { method: 'POST', body: { email: `ghost${t}@x.co` } }); ok('unknown email gets the same answer as a known one (no account enumeration) and no session', gh.status === 200 && gh.json.otp === true && !gh.cookie); }
   await sleep(1200);
   const lg = (await call('/api/admin/logins?size=50', { cookie: A })).json.rows || [];
   const okRow = lg.find((r) => r.email === a && r.ok && r.reason === '' && r.ip === '203.0.113.9');
-  ok('success recorded with name, email, method, time and IP', !!okRow && okRow.name === 'Alice Tester' && okRow.method === 'email' && okRow.t > 0);
-  ok('failed (wrong password) recorded', lg.some((r) => r.email === a && !r.ok && r.reason === 'wrong_password'));
-  ok('failed (unknown email) recorded', lg.some((r) => r.email === `ghost${t}@x.co` && !r.ok && r.reason === 'unknown_email'));
+  ok('success recorded with name, email, method, time and IP', !!okRow && okRow.name.toLowerCase() === 'alice' + t && okRow.method === 'email' && okRow.t > 0);
+  { const w = await call0('/api/auth/signin', { method: 'POST', body: { email: a } }); await call0('/api/auth/verify-otp', { method: 'POST', body: { email: a, purpose: 'login', chal: w.json.chal, code: '000000' } }); await sleep(1200); const lg2 = (await call('/api/admin/logins?email=' + a, { cookie: A })).json.rows || []; ok('failed (wrong code) recorded', lg2.some((r) => r.email === a && !r.ok && r.reason === 'wrong_otp')); }
+  ok('an unknown email is NOT logged as a failure (it just receives a code, so nobody can probe which emails exist)', !lg.some((r) => r.email === `ghost${t}@x.co` && !r.ok));
   const hist = (await call(`/api/admin/logins?email=${encodeURIComponent(a)}`, { cookie: A })).json; ok('per-user login history', hist.total >= 3 && hist.rows.every((r) => r.email === a));
   ok('filter failed only', (await call('/api/admin/logins?status=failed', { cookie: A })).json.rows.every((r) => !r.ok));
   console.log('--- 3. Dashboard and user management');
-  const st = (await call('/api/admin/stats', { cookie: A })).json; ok('stats: users counted, failed logins counted', st.users.total >= 2 && st.logins.fail24 >= 2 && st.logins.ok24 >= 1 && st.recent.length > 0);
-  for (let i = 0; i < 11; i++) await call('/api/auth/signup', { method: 'POST', body: { name: `Bulk ${i}`, email: `bulk${i}.${t}@gmail.com`, password: 'password123' }, ip: `198.51.100.${i + 1}` });
+  const st = (await call('/api/admin/stats', { cookie: A })).json; ok('stats: users counted, failed logins counted', st.users.total >= 2 && st.logins.fail24 >= 1 && st.logins.ok24 >= 1 && st.recent.length > 0);
+  for (let i = 0; i < 11; i++) await call('/api/auth/signin', { method: 'POST', body: { name: `Bulk ${i}`, email: `bulk${i}.${t}@gmail.com`, password: 'password123' }, ip: `198.51.100.${i + 1}` });
   const p1 = (await call('/api/admin/users?size=5&page=1', { cookie: A })).json, p3 = (await call('/api/admin/users?size=5&page=3', { cookie: A })).json;
   ok('pagination (5 per page)', p1.rows.length === 5 && p1.pages >= 3 && p3.page === 3);
-  ok('search by name/email', (await call(`/api/admin/users?q=${encodeURIComponent('alice tester')}`, { cookie: A })).json.rows.some((r) => r.email === a));
+  ok('search by name/email', (await call(`/api/admin/users?q=${encodeURIComponent('alice' + t)}`, { cookie: A })).json.rows.some((r) => r.email === a));
   ok('filter by method google -> none of ours', (await call('/api/admin/users?method=google', { cookie: A })).json.rows.every((r) => r.method === 'google'));
   ok('deactivate without confirm -> 400', (await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'deactivate', email: a } })).status === 400);
   ok('deactivate with confirm', (await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'deactivate', email: a, confirm: true } })).status === 200);
-  ok('deactivated user cannot sign in (403)', (await call('/api/auth/signin', { method: 'POST', body: { email: a, password: 'password123' } })).status === 403);
+  { const d = await call0('/api/auth/signin', { method: 'POST', body: { email: a } }); ok('deactivated user cannot sign in (no session, no code accepted)', d.status === 200 && !d.cookie && (await call0('/api/auth/verify-otp', { method: 'POST', body: { email: a, purpose: 'login', chal: d.json.chal, code: '123456' } })).status !== 200); }
   ok('deactivated user loses existing session', (await call('/api/auth/me', { cookie: aliceCookie })).json.user === null);
   ok('inactive filter lists them', (await call('/api/admin/users?status=inactive', { cookie: A })).json.rows.some((r) => r.email === a && r.disabled));
   ok('activate again', (await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'activate', email: a, confirm: true } })).status === 200);
   ok('reactivated user can sign in', (await call('/api/auth/signin', { method: 'POST', body: { email: a, password: 'password123' } })).status === 200);
-  ok('reset needs the typed email', (await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'reset_password', email: a, confirm: true, confirmEmail: 'wrong@x.co' } })).status === 400);
-  const rs = await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'reset_password', email: a, confirm: true, confirmEmail: a } }); ok('password reset returns a temporary password', rs.status === 200 && rs.json.tempPassword?.length >= 10);
-  ok('old password stops working', (await call('/api/auth/signin', { method: 'POST', body: { email: a, password: 'password123' } })).status === 401);
-  ok('temporary password works', (await call('/api/auth/signin', { method: 'POST', body: { email: a, password: rs.json.tempPassword } })).status === 200);
+  { const live = await call('/api/auth/signin', { method: 'POST', body: { email: a } }); const rv = await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'revoke_sessions', email: a } });
+    ok('sign out everywhere needs confirmation', rv.status === 400);
+    const rv2 = await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'revoke_sessions', email: a, confirm: true } }); ok('admin can sign a user out everywhere', rv2.status === 200 && (await call('/api/auth/me', { cookie: live.cookie })).json.user === null); }
   console.log('--- 4. Dynamic sections');
   const secs = (await call('/api/admin/sections', { cookie: A })).json.sections; ok('default: 4 built-in sections', secs.length === 4 && secs.every((s) => s.type === 'builtin'));
   let home = await (await fetch(B + '/')).text(); ok('home shows the trial section', home.includes('Free for 7 days. Then subscribe.'));
@@ -84,8 +83,9 @@ async function call(path, o = {}) {
   ok('delete needs confirmation', (await call(`/api/admin/sections?id=${id}`, { method: 'DELETE', cookie: A })).status === 400);
   ok('delete removes it from the site', (await call(`/api/admin/sections?id=${id}&confirm=true`, { method: 'DELETE', cookie: A })).status === 200 && !(await (await fetch(B + '/')).text()).includes('Our Roadmap v2'));
   console.log('--- 5. Admin activity log');
+  const rs = await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'reset_password', email: a, confirm: true, confirmEmail: a } }); // the backend action still exists: its temporary password must never reach the log
   const logs = (await call('/api/admin/logs?size=100', { cookie: A })).json.rows, has = (x, tg) => logs.some((l) => l.action === x && (!tg || l.target === tg) && l.t > 0);
-  ok('records deactivate / activate / reset (with affected user)', has('user.deactivate', a) && has('user.activate', a) && has('user.reset_password', a));
+  ok('records deactivate / activate / sign-out-everywhere (with affected user)', has('user.deactivate', a) && has('user.activate', a) && has('user.revoke_sessions', a));
   ok('records section create / enable / update / reorder / disable / delete', ['section.create', 'section.enable', 'section.update', 'section.reorder', 'section.disable', 'section.delete'].every((x) => has(x)));
   ok('temporary password is NOT written to the log', !JSON.stringify(logs).includes(rs.json.tempPassword));
   ok('wrong admin password -> 401, right one -> 200', (await call('/api/admin/login', { method: 'POST', body: { password: 'wrong-wrong' } })).status === 401 && (await call('/api/admin/login', { method: 'POST', body: { password: PW } })).status === 200);
@@ -100,7 +100,7 @@ async function call(path, o = {}) {
   down = false; const rt = (await call('/api/admin/sheets', { method: 'POST', cookie: A, body: { action: 'retry' } })).json; const after = (await call('/api/admin/sheets', { cookie: A })).json;
   ok('retry delivers queued rows', rt.sent >= 1 && rt.remaining === 0 && after.failed === 0 && sheets.Logins.some((r) => r[2] === c && r[4] === 'success'));
   console.log('--- 7. Plan sheets and the sheet buttons');
-  const mk = async (n, i) => { const e = `${n}${t}@gmail.com`, ip = `192.0.2.${i}`; const sg = await call('/api/auth/signup', { method: 'POST', ip, body: { name: n + ' Person', email: e, password: 'password123' } });
+  const mk = async (n, i) => { const e = `${n}${t}@gmail.com`, ip = `192.0.2.${i}`; const sg = await call('/api/auth/signin', { method: 'POST', ip, body: { name: n + ' Person', email: e, password: 'password123' } });
     const pc = await call('/api/device/start', { method: 'POST', ip, body: { deviceHash: crypto.createHash('sha256').update('dev-' + n + t).digest('hex') } });
     const ap = await call('/api/device/approve', { method: 'POST', ip, cookie: sg.cookie, body: { code: pc.json.code } }); return { e, ok: ap.status === 200 }; };
   const X = await mk('xena', 11), Y = await mk('yuri', 12), Z = await mk('zane', 13); ok('three users activated their free trial', X.ok && Y.ok && Z.ok);

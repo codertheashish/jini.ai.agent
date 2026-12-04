@@ -20,7 +20,7 @@ async function call(path, o = {}) {
 const me = async (c) => (await call('/api/auth/me', { cookie: c })).json.user;
 (async () => {
   const t = Date.now().toString(36), e = `sess${t}@gmail.com`, A = adminCookie();
-  const su = await call('/api/auth/signup', { method: 'POST', body: { name: 'Sess Tester', email: e, password: 'password123' } });
+  const su = await call('/api/auth/signin', { method: 'POST', body: { name: 'Sess Tester', email: e, password: 'password123' } });
   ok('sign-up sets a server-side session cookie', su.cookie.startsWith('jini_user=s1.'));
   const maxAge = Number((su.raw.match(/Max-Age=(\d+)/i) || [])[1] || 0);
   ok('cookie is persistent (survives browser restart), far beyond 30 days', maxAge > 365 * 86400);
@@ -36,7 +36,7 @@ const me = async (c) => (await call('/api/auth/me', { cookie: c })).json.user;
   const p = Buffer.from(JSON.stringify({ e, n: 'Sess', x: Date.now() + 36e5 })).toString('base64url'), legacy = 'jini_user=' + p + '.' + hm('u:' + p);
   const lg = await call('/api/auth/me', { cookie: legacy }); ok('existing legacy cookie still logs in', lg.json.user?.email === e);
   ok('legacy cookie is upgraded to a persistent session', lg.raw.includes('jini_user=s1.'));
-  const s2 = await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } }); ok('email/password sign-in works', s2.cookie.startsWith('jini_user=s1.'));
+  const s2 = await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } }); ok('email-code sign-in works', s2.cookie.startsWith('jini_user=s1.'));
   const lo = await call('/api/auth/logout', { method: 'POST', cookie: s2.cookie }); ok('explicit logout ends that session on the server', lo.status === 200 && (await me(s2.cookie)) === null);
   ok('other sessions unaffected by one logout', (await me(su.cookie))?.email === e);
   const s3 = await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } });
@@ -48,7 +48,7 @@ const me = async (c) => (await call('/api/auth/me', { cookie: c })).json.user;
   ok('user can sign in again after revocation', (await me(s4.cookie))?.email === e);
   await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'deactivate', email: e, confirm: true } });
   ok('deactivation invalidates the session', (await me(s4.cookie)) === null);
-  ok('deactivated user cannot sign in', (await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } })).status === 403);
+  { const d = await call0('/api/auth/signin', { method: 'POST', body: { email: e } }); ok('deactivated user cannot sign in (no session)', d.status === 200 && !d.cookie && (await call0('/api/auth/verify-otp', { method: 'POST', body: { email: e, purpose: 'login', chal: d.json.chal, code: '123456' } })).status !== 200); }
   await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'activate', email: e, confirm: true } });
   ok('old sessions stay dead after re-activation', (await me(s4.cookie)) === null);
   ok('revoke needs admin session', (await call('/api/admin/users', { method: 'POST', body: { action: 'revoke_sessions', email: e, confirm: true } })).status === 401);

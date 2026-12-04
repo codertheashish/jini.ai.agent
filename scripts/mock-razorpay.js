@@ -9,15 +9,15 @@ http.createServer((req, res) => {
     const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); }, j = body ? JSON.parse(body) : {}, u = req.url.split('?')[0];
     if (u.startsWith('/__')) { // test helpers (no auth)
       if (u === '/__state') return send(200, S);
-      if (u === '/__authfail') { S.rejectAuth = !!j.enabled; return send(200, { enabled: S.rejectAuth }); }
       if (u === '/__payment') { S.payments[j.id] = { entity: 'payment', status: 'captured', method: 'upi', currency: 'INR', ...j }; return send(200, S.payments[j.id]); }
       if (u === '/__sub') { Object.assign(S.subs[j.id], j); return send(200, S.subs[j.id]); }
       return send(404, {});
     }
     S.calls++; const auth = Buffer.from((req.headers.authorization || '').replace('Basic ', ''), 'base64').toString();
-    if (S.rejectAuth || auth !== KEY + ':' + SECRET) return send(401, { error: { description: 'Authentication failed' } });
+    if (auth !== KEY + ':' + SECRET) return send(401, { error: { description: 'Authentication failed' } });
     let m;
     if (req.method === 'POST' && u === '/v1/orders') { if (!(j.amount > 0)) return send(400, { error: { description: 'amount invalid' } }); const o = { id: id('order'), entity: 'order', status: 'created', ...j }; S.orders[o.id] = o; return send(200, o); }
+    if (req.method === 'GET' && u === '/v1/plans') return send(200, { entity: 'collection', count: Object.keys(S.plans).length, items: Object.values(S.plans).slice(0, 1) });
     if (req.method === 'POST' && u === '/v1/plans') { const p = { id: id('plan'), entity: 'plan', ...j }; S.plans[p.id] = p; return send(200, p); }
     if (req.method === 'POST' && u === '/v1/subscriptions') { if (!S.plans[j.plan_id]) return send(400, { error: { description: 'plan not found' } }); const s = { id: id('sub'), entity: 'subscription', status: 'created', current_end: null, ...j }; S.subs[s.id] = s; return send(200, s); }
     if (req.method === 'GET' && (m = u.match(/^\/v1\/subscriptions\/(.+)$/))) return S.subs[m[1]] ? send(200, S.subs[m[1]]) : send(404, { error: { description: 'not found' } });

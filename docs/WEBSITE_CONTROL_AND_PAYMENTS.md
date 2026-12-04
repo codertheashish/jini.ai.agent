@@ -17,7 +17,7 @@ Defaults are your existing text. Editing is stored as *overrides* in Redis; "Res
 
 ## Persistent login
 * Sessions are random ids stored in Redis (no expiry). The cookie lasts about 10 years and renews on use. Users stay signed in after closing the browser. Only an explicit **Sign out** ends a session.
-* Admin → Users: **Deactivate**, **Reset password** and the new `revoke_sessions` action end every session of that account on all devices. Re-activating an account does not bring old sessions back.
+* Admin → Users: **Deactivate** and **Sign out everywhere** (`revoke_sessions`) end every session of that account on all devices. Re-activating an account does not bring old sessions back.
 * Existing 30-day cookies keep working and are upgraded automatically, so nobody is logged out by the update.
 * Admin login is unchanged (8-hour session).
 
@@ -53,14 +53,15 @@ Set in Vercel → Project → Settings → Environment Variables. Never commit r
 ### Added later: email codes, tutorials and automatic activation
 | Variable | Needed for | Notes |
 |---|---|---|
-| `RESEND_API_KEY`, `EMAIL_FROM` | **Required for email sign-up, sign-in and forgot password** | create a Resend account, verify your sending domain, `EMAIL_FROM="JINI AI <no-reply@yourdomain.com>"`. **Until these are set, email/password sign-in and sign-up are refused (Google sign-in keeps working)** |
+| `RESEND_API_KEY`, `EMAIL_FROM` | **Required for email sign-in** | create a Resend account, verify your sending domain, `EMAIL_FROM="JINI AI <no-reply@yourdomain.com>"`. **Until these are set, email sign-in is refused with a clear message (Google sign-in keeps working)** |
 | `OTP_COOLDOWN_SECONDS`, `OTP_HOURLY_LIMIT`, `OTP_IP_HOURLY_LIMIT`, `BCRYPT_COST` | optional tuning | defaults 60, 6, 30, 12 |
 | `ACTIVATION_TOKEN_DAYS` | optional | default 14 |
 | `LEGACY_MANUAL_ACTIVATION` | optional | `1` forces the old manual code screen on |
 `MAIL_MODE`, `MAIL_API_BASE` and `DOWNLOAD_TEST_MODE` are test-only: never set them on Vercel.
 
 * **Admin → Tutorials:** add, edit, delete, categorise, publish/unpublish YouTube tutorials with optional thumbnails. Only published tutorials appear on /tutorials, instantly. Existing tutorials from the old list can be imported.
-* **Email codes:** every email sign-in sends a fresh 6-digit code (10 minutes, single use, 5 tries, resend cooldown and rate limits). Existing accounts verify themselves the first time they sign in. Passwords are bcrypt; older scrypt hashes are upgraded at the next sign-in.
+* **Email login (passwordless):** the visitor enters only an email address and receives a random 6-digit code. The code expires after **5 minutes**, works **once**, allows **5** wrong tries, and is stored only as an HMAC. **Resend** has a **60-second** cooldown plus an hourly cap per address and per network. A correct code logs the visitor into their existing account (password, Google or email account, same data, subscription, trial and devices; no duplicate account is ever created); a brand-new email gets one account only after its code is verified. A deactivated account receives no email and cannot log in. The screen and API answer identically for every address, so nobody can discover which emails are registered. Passwords are no longer used for sign-in: the old `/api/auth/signup`, `/forgot` and `/reset` routes are removed and existing password hashes are left untouched in the database. Google sign-in and the admin login are unchanged.
+* **Files to DELETE from your repository if you applied an earlier package:** `app/api/auth/signup/route.js`, `app/api/auth/forgot/route.js`, `app/api/auth/reset/route.js`.
 * **Automatic activation:** see `docs/DESKTOP_AUTO_ACTIVATION.md`. **Deploy order matters:** release the updated desktop app first, or switch *Admin → Activations → Allow the old manual activation code* ON while older app versions are in use.
 
 ## Deploy on Vercel
@@ -78,7 +79,7 @@ Set in Vercel → Project → Settings → Environment Variables. Never commit r
 3. Vercel: set `RAZORPAY_MODE=test`, the three Razorpay variables, and `PAYMENTS_ENABLED=true`. Redeploy.
 4. Admin → Plans and pricing: set a price, status **Available**, plan ON, Save. Click **Activate payments**. Admin → Payments should say "Customers can pay: YES" and "Mode: Test".
 5. In a private window sign up as a customer and buy each plan with Razorpay's test card or UPI details from their documentation. Confirm in the Razorpay dashboard and in Admin → Payments, and that My profile shows the subscription.
-6. Change the Monthly price in Admin. Confirm a new Razorpay Plan appears, a second test customer is charged the new price, and the first customer's plan is unchanged.
+6. Change the Monthly price in Admin. Confirm the next test customer is charged the new price (each payment is a one-time Razorpay Order at the price configured at that moment) and that earlier payment records keep the price that was actually paid.
 7. Test: refund (Admin → Payments), cancel at period end (My profile), cancel now (Admin).
 8. Check Admin → Payments → "Recent webhook events" shows events arriving. Razorpay's dashboard also lists webhook delivery attempts.
 9. Set `PAYMENTS_ENABLED=false` again until you decide to go live.
@@ -93,10 +94,25 @@ Generate live keys, create a **live** webhook with a new secret, set `RAZORPAY_M
 
 ## Known limits
 * Customers with an active plan cannot buy a second one; upgrading from Monthly to Yearly is not automated.
-* Recurring subscriptions are created for 10 years (Monthly: 120 cycles, Yearly: 10 cycles).
+* **Monthly and Yearly are one-time prepaid payments** (Razorpay Orders). Monthly adds one calendar month, Yearly one calendar year; buying again before the end adds to the time left, buying after expiry starts from today. Nothing renews automatically. Subscriptions that were created earlier as auto-renewing Razorpay subscriptions keep working exactly as before (renewals, cancellation, refunds) and cannot be mixed with a new purchase until cancelled. The admin button *Sync Razorpay Plans* only matters for those older subscribers.
+* A full refund removes only the period that payment bought (so earlier paid time that is still left stays); a refund event delivered twice is applied once.
 * Images uploaded through Admin are committed to GitHub and appear after the automatic redeploy (about a minute). Screenshots and tutorials keep the existing GitHub flow.
 * GST invoices and customer emails beyond Razorpay's own notifications are not included.
 * A subscription granted manually in Admin → Devices is never changed by the payment system; end a Razorpay subscription from Admin → Payments.
 
 ## Tests
 `npm run test:session`, `test:cms`, `test:plans`, `test:pay`, `test:google` (plus your existing `test:trial`, `test:admin`) run against a local mock Redis, a mock Razorpay API and a mocked Google. See the scripts for the required environment. They never contact Razorpay, Google or any real service.
+
+## Download, plan selection and access control
+**Flow.** *Download for Windows/macOS* always opens the **plan picker** (7 Days Free Trial, Monthly, Yearly, Lifetime; names, prices, features and Coming Soon/OFF states come from Admin). The browser's choice is only a request:
+1. `POST /api/download/authorize` asks the **server** whether this signed-in account may download: a free trial is allowed once per account (and only while the account has not used or been denied a trial); a paid plan is allowed only if the account actually owns it (verified payment, or access granted by hand in Admin); expired plans get a renewal message.
+2. If allowed, the server returns a **single-use, 10-minute link** (`/api/download/<os>?g=…`), stored only as a hash and bound to that user and that platform.
+3. Opening the link checks the entitlement **again**, spends the link, then streams the installer with the account's activation token written in (see `docs/DESKTOP_AUTO_ACTIVATION.md`). Opening `/api/download/<os>` without a valid link sends no file; it redirects to the plan picker.
+4. The free trial's 7 days still start only at the **first desktop activation**, which is also where "one trial per computer" is enforced (the website cannot see the computer).
+5. A customer is never asked to pay for an installer that is not ready: if no installer URL is configured for an OS (macOS until the DMG exists), the picker shows "being prepared" and offers nothing to buy.
+6. Expiry: an expired prepaid plan stops the desktop app (`/api/device/status` returns `allowed:false`, `subscriptionExpired:true`, `renewUrl`). The same activated device works again as soon as a renewal payment is verified; no re-activation is needed.
+
+**Limits you should know**
+* **GitHub Release assets that are public are public.** The site keeps the real installer address on the server and never sends it to the browser, but anyone who learns the GitHub URL by other means can download that unstamped file. Such a copy cannot activate (activation needs the per-download token) and the app enforces the plan on every start, so the *licence* is protected, not the file. To hide the file itself, host the installer in a private location the server can read.
+* Direct-link protection is therefore enforced at the **download endpoint and at activation**, not by hiding a public file.
+* Feature blocking after expiry is done by the **desktop app**, using the status the server returns; the website cannot block features inside the app.

@@ -3,7 +3,6 @@ import { guard, bad } from '@/lib/adminapi';
 import { cmd } from '@/lib/redis';
 import { adminLog } from '@/lib/audit';
 import { getPlans, validate, paymentState, clearPlansMemo, fmtMoney } from '@/lib/plans';
-import { ensureRzpPlan } from '@/lib/payments';
 const out = (cfg) => NextResponse.json({ config: cfg, state: paymentState(cfg) });
 export async function GET(req) { const g = await guard(req); if (g) return g; try { return out(await getPlans({ fresh: true })); } catch { return bad('Service unavailable.', 502); } }
 // Save plans (status, ON/OFF, text, features, prices). Takes effect on the live Plans page immediately.
@@ -15,8 +14,7 @@ export async function PUT(req) {
     await cmd(['LPUSH', 'plans:history', JSON.stringify({ t: Date.now(), cfg: prev })]); await cmd(['LTRIM', 'plans:history', 0, 49]);
     r.cfg.updatedAt = Date.now(); await cmd(['SET', 'plans:config', JSON.stringify(r.cfg)]); clearPlansMemo();
     await adminLog(req, 'plans.save', '', r.changes.length ? 'price change: ' + r.changes.map((c) => `${c.plan} ${c.from / 100}→${c.to / 100}`).join(', ') : 'plans updated');
-    const ps = paymentState(r.cfg); let out2 = r.cfg; // a new recurring price needs a new Razorpay Plan; existing subscribers stay on their old one
-    if (ps.envEnabled && ps.keysConfigured) { for (const c of r.changes) if (c.plan !== 'lifetime' && c.to > 0) { try { await ensureRzpPlan(c.plan); } catch { /* retried automatically at the next purchase */ } } out2 = await getPlans({ fresh: true }); }
+    const out2 = r.cfg; // Monthly/Yearly are one-time payments now, so no Razorpay Plan is needed when a price changes: the next order simply uses the new price
     return out(out2);
   } catch { return bad('Service unavailable.', 502); }
 }
