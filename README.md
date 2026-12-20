@@ -30,7 +30,11 @@ Interact naturally, communicate through voice, get intelligent assistance, explo
 <!--       PASTE YOUR JINI LOGO IMAGE URL BELOW          -->
 <!-- ================================================== -->
 
-<img src="https://drive.google.com/file/d/1ILk_-jQlNdAqJ1LnSB863p5WN4LgHoqC/view" width="300" alt="JINI AI Logo">
+<img
+  src="https://drive.google.com/uc?export=view&id=1ILk_-jQlNdAqJ1LnSB863p5WN4LgHoqC"
+  width="300"
+  alt="JINI AI Logo"
+/>
 
 </td>
 </tr>
@@ -321,8 +325,14 @@ Creator & Developer of JINI AI.
 
 Passionate about Artificial Intelligence, Machine Learning, and building technology that makes everyday life easier.
 
-- GitHub: https://github.com/codertheashish
-- LinkedIn: https://www.linkedin.com/in/codertheashish/
+<p align="left">
+  <a href="https://github.com/codertheashish" target="_blank">
+    <img src="https://img.shields.io/badge/GitHub-Developer-black?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/>
+  </a>
+  <a href="https://www.linkedin.com/in/codertheashish/" target="_blank">
+    <img src="https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/>
+  </a>
+</p>
 
 ---
 
