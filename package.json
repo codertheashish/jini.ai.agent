@@ -18,7 +18,11 @@
     "test:pay": "node scripts/test-pay.js",
     "test:google": "node scripts/test-google.js",
     "test:downloads": "node scripts/test-downloads.js",
-    "test:otp": "node scripts/test-otp.js",
+    "test:register": "node scripts/test-register.js",
+    "test:login": "node scripts/test-login.js",
+    "test:tracking": "node scripts/test-tracking.js",
+    "test:audit": "node scripts/test-audit.js",
+    "test:stamp": "node scripts/test-stamp.js",
     "test:tutorials": "node scripts/test-tutorials.js",
     "test:activation": "node scripts/test-activation.js"
   },

@@ -4,13 +4,13 @@ import { cmd, dbReady } from '@/lib/redis';
 import { getJ, setJ, stateOf } from '@/lib/trial';
 import { adminLog, track } from '@/lib/audit';
 import { syncPlanSheets } from '@/lib/sheets';
+import { accountRows } from '@/lib/accounts';
 const PLANS = ['monthly', 'yearly', 'lifetime'];
 const err = (m, s = 400) => NextResponse.json({ error: m }, { status: s });
 export async function GET() {
   if (!(await isAdmin())) return err('Unauthorized', 401); if (!dbReady()) return err('Database not configured.', 503);
   try {
-    const emails = (await cmd(['SMEMBERS', 'idx:accts'])).slice(0, 200), flagged = new Set(await cmd(['SMEMBERS', 'idx:flagged'])), rows = [];
-    for (const e of emails) { const a = await getJ('acct:' + e); if (a) rows.push({ email: e, ...stateOf(a), device: a.deviceId ? a.deviceId.slice(0, 8) : null, flagged: !!a.deviceId && flagged.has(a.deviceId), deviceAt: a.deviceAt, plan: a.plan || '' }); }
+    const rows = await accountRows(300); // accounts that activated a device AND customers who paid but have not launched the app yet
     return NextResponse.json({ rows });
   } catch { return err('Service unavailable.', 502); }
 }

@@ -1,12 +1,14 @@
-// Test helper: logs users in through the REAL email-code flow, reading the code from the mock mail server.
-const MAIL = process.env.MOCKMAIL || 'http://127.0.0.1:7796';
-const code = async (to) => { for (let i = 0; i < 20; i++) { const r = await fetch(`${MAIL}/__last?to=${encodeURIComponent(to)}`); if (r.ok) return (await r.json()).code; await new Promise((x) => setTimeout(x, 100)); } throw new Error('no email for ' + to); };
-const post = (B, p, body) => fetch(B + '/api/auth/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: B }, body: JSON.stringify(body) });
+// Test helper: gets a signed-in session through the REAL sign-up + password sign-in endpoints (no email, no codes).
+// signin/signup(B, { email, name?, password? }) -> the session cookie ("jini_user=...").
+const post = (B, p, body, ip) => fetch(B + '/api/auth/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: B, 'x-forwarded-for': ip || '198.51.100.' + (1 + Math.floor(Math.random() * 250)) }, body: JSON.stringify(body) });
 const cookieOf = (r) => (r.headers.get('set-cookie') || '').split(';')[0];
-// Request a code for o.email, read it from the mock mailbox, verify it. Returns the session cookie ("jini_user=...").
-// There is no separate sign-up any more: a new email simply gets its account when the code is verified, so signup and signin are the same call.
-async function viaOtp(B, o) {
-  const r = await post(B, 'signin', { email: o.email }), j = await r.json(); if (!r.ok || !j.otp) throw new Error('request failed: ' + JSON.stringify(j));
-  const v = await post(B, 'verify-otp', { email: j.email, purpose: j.purpose, chal: j.chal, code: await code(j.email) }); if (!v.ok) throw new Error('verify failed: ' + (await v.text())); return cookieOf(v);
+const PW = 'Test@1234!';
+const nameOf = (e) => { const n = String(e).split('@')[0].replace(/[^A-Za-z]+/g, ' ').trim(); return n.length >= 2 ? n.slice(0, 40) : 'Test User'; };
+async function signin(B, o) {
+  const email = o.email, password = !o.password || o.password === 'password123' ? PW : o.password; // older tests pass a weak placeholder: use a password that meets the real sign-up rule
+  const r = await post(B, 'register', { name: (o.name || nameOf(email)).replace(/[0-9]+/g, 'x'), email, password }); // 201 = new account, 409 = it already exists: both are fine
+  if (r.status !== 201 && r.status !== 409) throw new Error('register failed: ' + r.status + ' ' + (await r.text()));
+  const l = await post(B, 'password-login', { email, password }); if (!l.ok) throw new Error('login failed: ' + l.status + ' ' + (await l.text()));
+  return cookieOf(l);
 }
-module.exports = { code, post, cookieOf, signup: viaOtp, signin: viaOtp };
+module.exports = { post, cookieOf, signup: signin, signin, PW };

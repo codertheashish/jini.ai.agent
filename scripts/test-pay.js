@@ -12,14 +12,17 @@ async function call0(path, { method = 'GET', body, cookie, origin = B, raw, head
   const h = { 'Content-Type': 'application/json', ...headers }; if (cookie) h.Cookie = cookie; if (origin) h.Origin = origin;
   const r = await fetch(B + path, { method, headers: h, body: raw ?? (body ? JSON.stringify(body) : undefined) }); const t = await r.text(); let json = {}; try { json = JSON.parse(t); } catch {} return { status: r.status, json, text: t, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
 }
-const H = require('./auth-helper'); // sign-up / sign-in now need the emailed code: finish that step through the mock mail server so the assertions below stay the same
+const H = require('./auth-helper'); // the old sign-up/sign-in calls are mapped onto the REAL /register and /password-login endpoints
 async function call(path, o = {}) {
-  const r = await call0(path, o);
-  if (/^\/api\/auth\/sign(up|in)$/.test(path) && r.status === 200 && r.json.otp) return call0('/api/auth/verify-otp', { method: 'POST', ip: o.ip, body: { email: r.json.email, purpose: r.json.purpose, chal: r.json.chal, code: await H.code(r.json.email) } });
-  return r;
+  if (/^\/api\/auth\/sign(up|in)$/.test(path)) {
+    const b = o.body || {}, pw = b.password === 'password123' ? H.PW : b.password; // test passwords are made strong enough for the real sign-up rule
+    if (b.name) await call0('/api/auth/register', { method: 'POST', ip: o.ip, body: { name: b.name.replace(/[0-9]+/g, 'x'), email: b.email, password: pw } });
+    return call0('/api/auth/password-login', { method: 'POST', ip: o.ip, body: { email: b.email, password: pw } });
+  }
+  return call0(path, o);
 }
 const adm = (p, o = {}) => call(p, { cookie: A, ...o });
-async function user(tag) { const e = `pay${tag}${Date.now().toString(36)}@gmail.com`, r = await call('/api/auth/signin', { method: 'POST', body: { name: 'Pay ' + tag, email: e, password: 'password123' } }); return { e, c: r.cookie }; }
+async function user(tag) { const e = `pay${tag}${Date.now().toString(36)}@gmail.com`, r = await call('/api/auth/signin', { method: 'POST', body: { name: 'Pay ' + tag.replace(/[^a-z]/gi, 'x'), email: e, password: 'password123' } }); return { e, c: r.cookie }; }
 const seedAcct = (e, extra = {}) => redis(['SET', 'acct:' + e, JSON.stringify({ email: e, deviceId: 'dev-' + e, deviceAt: Date.now(), subscription: 'none', status: 'trial', start: Date.now() - 9 * 864e5, expiry: Date.now() - 2 * 864e5, ...extra })]);
 const trial = async (u) => (await call('/api/trial', { cookie: u.c })).json.trial;
 let evn = 0; const hook = (evt, o = {}) => { const raw = JSON.stringify(evt), headers = { 'x-razorpay-signature': o.badSig ? 'bad' : hm(raw, WH), 'x-razorpay-event-id': o.id || 'evt_' + Date.now() + '_' + ++evn }; if (o.noSig) delete headers['x-razorpay-signature']; return call('/api/pay/webhook', { method: 'POST', raw, headers, origin: '' }); };

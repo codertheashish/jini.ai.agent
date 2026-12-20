@@ -25,7 +25,7 @@ function Confirm({ c, onClose }) {
     {c.typed && <label>Type <b>{c.typed}</b> to confirm<input value={t} onChange={(e) => setT(e.target.value)} autoFocus autoComplete="off" /></label>}
     <div className="cta" style={{ marginTop: 16 }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn p" disabled={busy || (c.typed && t.trim().toLowerCase() !== c.typed.toLowerCase())} onClick={async () => { setBusy(true); await c.run(t.trim().toLowerCase()); setBusy(false); onClose(); }}>{c.label || 'Confirm'}</button></div></>}</dialog>);
 }
-const TABS = [['dashboard', 'Dashboard'], ['users', 'Users'], ['logins', 'Login monitor'], ['website', 'Website'], ['plans', 'Plans and pricing'], ['payments', 'Payments'], ['activations', 'Activations'], ['tutorials', 'Tutorials'], ['sections', 'Sections'], ['devices', 'Devices and trials'], ['content', 'Content'], ['activity', 'Activity log'], ['integrations', 'Google Sheets']];
+const TABS = [['dashboard', 'Dashboard'], ['users', 'Users'], ['logins', 'Login monitor'], ['website', 'Website'], ['plans', 'Plans and pricing'], ['payments', 'Payments'], ['activations', 'Activations'], ['tutorials', 'Tutorials'], ['sections', 'Sections'], ['devices', 'Accounts and devices'], ['content', 'Content'], ['activity', 'Activity log'], ['integrations', 'Google Sheets']];
 export const AdminNav = ({ tab, setTab, onLogout }) => (<div className="anav"><h1>Admin</h1><div className="tabs" role="tablist" aria-label="Admin sections">
   {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className="tab" onClick={() => setTab(k)}>{l}</button>)}<button className="tab" onClick={onLogout}>Sign out</button></div></div>);
 function LoginTable({ rows }) {
@@ -47,8 +47,10 @@ export function Users({ onHistory }) {
   useEffect(() => { const h = setTimeout(() => setF((x) => (x.q === qi ? x : { ...x, q: qi, page: 1 })), 300); return () => clearTimeout(h); }, [qi]);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v, page: k === 'page' ? v : 1 }));
   async function act(action, u, extra = {}) { try { const j = await api('/api/admin/users', 'POST', { action, email: u.email, confirm: true, ...extra }); setMsg(''); setTemp(j.tempPassword ? { email: u.email, pw: j.tempPassword } : null); if (!j.tempPassword) setMsg(`Done: ${action.replace('_', ' ')} for ${u.email}.`); load(); } catch (x) { setMsg(x.message); } }
-  const ask = (u, action) => setConfirm(action === 'revoke_sessions'
-    ? { title: 'Sign this user out everywhere?', body: `Every browser and device where ${u.name || u.email} is signed in to the website will be signed out. They can sign in again with a new emailed code.`, label: 'Sign out everywhere', run: () => act(action, u) }
+  const ask = (u, action) => setConfirm(action === 'reset_password'
+    ? { title: 'Set a temporary password?', body: `A new temporary password will be created for ${u.email} and shown to you once. Any earlier password stops working and they are signed out everywhere. Give it to them securely; they sign in with it and can change it in My profile.`, label: 'Set temporary password', run: () => act(action, u) }
+    : action === 'revoke_sessions'
+    ? { title: 'Sign this user out everywhere?', body: `Every browser and device where ${u.name || u.email} is signed in to the website will be signed out. They can sign in again with their password or Google.`, label: 'Sign out everywhere', run: () => act(action, u) }
     : { title: `${action === 'deactivate' ? 'Deactivate' : 'Activate'} this account?`, body: action === 'deactivate' ? `${u.email} will be signed out and blocked from logging in and from using Jini Desktop until you activate it again.` : `${u.email} will be able to log in again.`, label: action === 'deactivate' ? 'Deactivate' : 'Activate', run: () => act(action, u) });
   return (<><div className="afilters"><input placeholder="Search name or email" value={qi} onChange={(e) => setQi(e.target.value)} aria-label="Search users" />
     <select value={f.status} onChange={(e) => set('status', e.target.value)} aria-label="Status"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
@@ -59,7 +61,7 @@ export function Users({ onHistory }) {
     {e && <p className="err">{e}</p>}{!d ? <p>Loading…</p> : !d.rows.length ? <div className="empty">No users match.</div> :
       <div className="atable"><table><thead><tr><th>User</th><th>Method</th><th>Joined</th><th>Last login</th><th>Logins</th><th>Trial</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         {d.rows.map((u) => <tr key={u.email}><td><b>{u.name || '—'}</b><br /><small>{u.email}</small></td><td>{u.method === 'google' ? 'Google' : 'Email'}</td><td>{T(u.created)}</td><td>{T(u.lastLogin)}</td><td>{u.logins}</td><td>{u.trial.replace('_', ' ')}{u.daysLeft != null && u.trial === 'trial_active' ? ` (${u.daysLeft}d)` : ''}</td><td><Pill ok={!u.disabled}>{u.disabled ? 'Inactive' : 'Active'}</Pill></td>
-          <td className="acts"><button className="btn sm" onClick={() => onHistory(u.email)}>History</button><button className="btn sm" onClick={() => ask(u, u.disabled ? 'activate' : 'deactivate')}>{u.disabled ? 'Activate' : 'Deactivate'}</button><button className="btn sm" onClick={() => ask(u, 'revoke_sessions')}>Sign out everywhere</button></td></tr>)}</tbody></table></div>}
+          <td className="acts"><button className="btn sm" onClick={() => onHistory(u.email)}>History</button><button className="btn sm" onClick={() => ask(u, u.disabled ? 'activate' : 'deactivate')}>{u.disabled ? 'Activate' : 'Deactivate'}</button><button className="btn sm" onClick={() => ask(u, 'revoke_sessions')}>Sign out everywhere</button><button className="btn sm" onClick={() => ask(u, 'reset_password')}>Set temporary password</button></td></tr>)}</tbody></table></div>}
     <Pager d={d} set={(p) => set('page', p)} /><Confirm c={confirm} onClose={() => setConfirm(null)} /></>);
 }
 export function Logins({ email, clear }) {

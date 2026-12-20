@@ -11,11 +11,14 @@ async function call0(path, { method = 'GET', body, cookie } = {}) {
   const raw = r.headers.get('set-cookie') || ''; let json = {}; try { json = await r.json(); } catch {}
   return { status: r.status, json, raw, cookie: raw.split(';')[0] };
 }
-const H = require('./auth-helper'); // sign-up / sign-in now need the emailed code: finish that step through the mock mail server so the assertions below stay the same
+const H = require('./auth-helper'); // the old sign-up/sign-in calls are mapped onto the REAL /register and /password-login endpoints
 async function call(path, o = {}) {
-  const r = await call0(path, o);
-  if (/^\/api\/auth\/sign(up|in)$/.test(path) && r.status === 200 && r.json.otp) return call0('/api/auth/verify-otp', { method: 'POST', ip: o.ip, body: { email: r.json.email, purpose: r.json.purpose, chal: r.json.chal, code: await H.code(r.json.email) } });
-  return r;
+  if (/^\/api\/auth\/sign(up|in)$/.test(path)) {
+    const b = o.body || {}, pw = b.password === 'password123' ? H.PW : b.password; // test passwords are made strong enough for the real sign-up rule
+    if (b.name) await call0('/api/auth/register', { method: 'POST', ip: o.ip, body: { name: b.name.replace(/[0-9]+/g, 'x'), email: b.email, password: pw } });
+    return call0('/api/auth/password-login', { method: 'POST', ip: o.ip, body: { email: b.email, password: pw } });
+  }
+  return call0(path, o);
 }
 const me = async (c) => (await call('/api/auth/me', { cookie: c })).json.user;
 (async () => {
@@ -36,7 +39,7 @@ const me = async (c) => (await call('/api/auth/me', { cookie: c })).json.user;
   const p = Buffer.from(JSON.stringify({ e, n: 'Sess', x: Date.now() + 36e5 })).toString('base64url'), legacy = 'jini_user=' + p + '.' + hm('u:' + p);
   const lg = await call('/api/auth/me', { cookie: legacy }); ok('existing legacy cookie still logs in', lg.json.user?.email === e);
   ok('legacy cookie is upgraded to a persistent session', lg.raw.includes('jini_user=s1.'));
-  const s2 = await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } }); ok('email-code sign-in works', s2.cookie.startsWith('jini_user=s1.'));
+  const s2 = await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } }); ok('email + password sign-in works', s2.cookie.startsWith('jini_user=s1.'));
   const lo = await call('/api/auth/logout', { method: 'POST', cookie: s2.cookie }); ok('explicit logout ends that session on the server', lo.status === 200 && (await me(s2.cookie)) === null);
   ok('other sessions unaffected by one logout', (await me(su.cookie))?.email === e);
   const s3 = await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } });
@@ -48,7 +51,7 @@ const me = async (c) => (await call('/api/auth/me', { cookie: c })).json.user;
   ok('user can sign in again after revocation', (await me(s4.cookie))?.email === e);
   await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'deactivate', email: e, confirm: true } });
   ok('deactivation invalidates the session', (await me(s4.cookie)) === null);
-  { const d = await call0('/api/auth/signin', { method: 'POST', body: { email: e } }); ok('deactivated user cannot sign in (no session)', d.status === 200 && !d.cookie && (await call0('/api/auth/verify-otp', { method: 'POST', body: { email: e, purpose: 'login', chal: d.json.chal, code: '123456' } })).status !== 200); }
+  { const d = await call('/api/auth/signin', { method: 'POST', body: { email: e, password: 'password123' } }); ok('deactivated user cannot sign in (403, no session)', d.status === 403 && !d.cookie); }
   await call('/api/admin/users', { method: 'POST', cookie: A, body: { action: 'activate', email: e, confirm: true } });
   ok('old sessions stay dead after re-activation', (await me(s4.cookie)) === null);
   ok('revoke needs admin session', (await call('/api/admin/users', { method: 'POST', body: { action: 'revoke_sessions', email: e, confirm: true } })).status === 401);

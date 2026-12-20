@@ -28,7 +28,7 @@ const me = async (c) => (await (await raw('/api/auth/me', c)).json()).user;
   await raw('/api/admin/users', A, 'POST', { action: 'deactivate', email: e, confirm: true });
   const d = await login('ok|' + e); ok('a deactivated account cannot sign in with Google', d.to.includes('/login?error=disabled') && !d.user);
   await raw('/api/admin/users', A, 'POST', { action: 'activate', email: e, confirm: true });
-  const pe = `pw${Date.now().toString(36)}@gmail.com`; await require('./auth-helper').signup(B, { name: 'Pw User', email: pe, password: 'password123' });
+  const pe = `pw${Date.now().toString(36)}@gmail.com`; await require('./auth-helper').signup(B, { name: 'Pw User', email: pe });
   ok('an existing email/password account can also sign in with Google', (await me((await login('ok|' + pe)).user))?.email === pe);
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
