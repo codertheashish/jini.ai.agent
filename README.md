@@ -26,15 +26,13 @@ Interact naturally, communicate through voice, get intelligent assistance, explo
 
 <td width="35%" align="center" valign="middle">
 
-<!-- ================================================== -->
-<!--       PASTE YOUR JINI LOGO IMAGE URL BELOW          -->
-<!-- ================================================== -->
-
 <img
-  src="https://drive.google.com/uc?export=view&id=1ILk_-jQlNdAqJ1LnSB863p5WN4LgHoqC"
+  src="https://drive.google.com/uc?export=view&id=1VOhiaEUZatLSyVyZJxwEYgdaDUqQwTzw"
   width="300"
   alt="JINI AI Logo"
 />
+
+</td>
 
 </td>
 </tr>
