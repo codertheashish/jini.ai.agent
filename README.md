@@ -27,12 +27,12 @@ Interact naturally, communicate through voice, get intelligent assistance, explo
 <td width="35%" align="center" valign="middle">
 
 <img
-  src="https://drive.google.com/uc?export=view&id=1VOhiaEUZatLSyVyZJxwEYgdaDUqQwTzw"
-  width="300"
+  src="https://drive.google.com/uc?export=view&id=12XIK-ZRNLebvjajHoYL269WVfxfRAhAG"
+  width="100%"
+  height="376"
+  style="object-fit: cover; display: block;"
   alt="JINI AI Logo"
 />
-
-</td>
 
 </td>
 </tr>
